@@ -23,6 +23,7 @@ from ui.pages.protection import ProtectionPage
 from ui.pages.settings_page import SettingsPage
 from ui.pages.specs import SpecsPage
 from ui.pages.stats import StatsPage
+from ui.pages.update_page import UpdatePage
 from ui.widgets.common import ToastHost, fade_in
 
 
@@ -91,7 +92,8 @@ class MainWindow(QMainWindow):
         self.nav_buttons = {}
         # button id == page index in the stack (see the page list below)
         NAV = {"nav_home": (0, "⌂"), "nav_library": (1, "▦"), "nav_stats": (2, "◔"), "nav_perf": (3, "⚡"),
-               "nav_protect": (4, "🛡"), "nav_specs": (5, "🖥"), "nav_programs": (6, "▤"), "nav_settings": (7, "⚙")}
+               "nav_protect": (4, "🛡"), "nav_specs": (5, "🖥"), "nav_programs": (6, "▤"), "nav_update": (7, "⬆")}
+        self.PAGE = {"performance": 3, "protection": 4, "specs": 5, "programs": 6, "update": 7, "settings": 8}
 
         def nav_button(key):
             idx, icon = NAV[key]
@@ -138,7 +140,8 @@ class MainWindow(QMainWindow):
         sv.addSpacing(6)
         sv.addWidget(sep)
         sv.addSpacing(6)
-        sv.addWidget(nav_button("nav_settings"))
+        self.update_nav = nav_button("nav_update")
+        sv.addWidget(self.update_nav)
         h.addWidget(side)
 
         # ---------------------------------------------------------------- content
@@ -166,6 +169,14 @@ class MainWindow(QMainWindow):
         add.clicked.connect(self.add_game)
         top.addWidget(self.scan_btn)
         top.addWidget(add)
+        # language, theme, library folders… live behind this small gear (no sidebar entry)
+        gear = QPushButton("⚙")
+        gear.setObjectName("IconBtn")
+        gear.setFixedSize(38, 38)
+        gear.setToolTip(tr("nav_settings"))
+        gear.setCursor(Qt.CursorShape.PointingHandCursor)
+        gear.clicked.connect(lambda: self.go("settings"))
+        top.addWidget(gear)
         cv.addLayout(top)
 
         self.stack = QStackedWidget()
@@ -176,11 +187,12 @@ class MainWindow(QMainWindow):
         self.protection = ProtectionPage(ctl)
         self.specs = SpecsPage(ctl)
         self.programs = ProgramsPage(ctl)
+        self.update_page = UpdatePage(ctl)
         self.settings_page = SettingsPage(ctl)
         self.details = DetailsPage(ctl, pal_fn)
-        # order == nav button ids
+        # order == nav button ids / self.PAGE
         for p in (self.home, self.library, self.stats, self.performance, self.protection, self.specs, self.programs,
-                  self.settings_page, self.details):
+                  self.update_page, self.settings_page, self.details):
             self.stack.addWidget(p)
         cv.addWidget(self.stack, 1)
         h.addWidget(content, 1)
@@ -188,6 +200,8 @@ class MainWindow(QMainWindow):
         self.home.open_game.connect(self.open_details)
         self.home.see_all.connect(self._see_all)
         self.home.hero_add.clicked.connect(self.add_game)
+        self.home.go.connect(self.go)
+        ctl.update_found.connect(lambda _rel, _m: self.update_nav.setText(f"⬆   {tr('nav_update')}   ●"))
         self.library.open_game.connect(self.open_details)
         self.details.back.connect(self.go_back)
         self.settings_page.appearance_changed.connect(self.apply_theme)
@@ -245,7 +259,20 @@ class MainWindow(QMainWindow):
             self.library.set_view(status="")
 
     def show_performance(self):
-        self._nav(3, set_button=True)
+        self.go("performance")
+
+    def go(self, key):
+        idx = self.PAGE[key]
+        b = self.nav.button(idx)
+        if b is not None:
+            b.setChecked(True)
+        else:                                   # settings: no sidebar button
+            checked = self.nav.checkedButton()
+            if checked is not None:
+                self.nav.setExclusive(False)
+                checked.setChecked(False)
+                self.nav.setExclusive(True)
+        self._nav(idx)
 
     def open_details(self, game_id):
         if self.stack.currentWidget() is not self.details:

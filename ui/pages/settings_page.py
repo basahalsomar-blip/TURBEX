@@ -83,9 +83,6 @@ class SettingsPage(QScrollArea):
         # performance -----------------------------------------------------------
         v.addWidget(self._build_performance())
 
-        # updates ---------------------------------------------------------------
-        v.addWidget(self._build_updates())
-
         # appearance ------------------------------------------------------------
         a = Section(tr("s_appearance"))
         self.theme = QComboBox()
@@ -274,91 +271,6 @@ class SettingsPage(QScrollArea):
         for w in (self.def_prof, self.bg):
             w.setEnabled(bool(self.s.get("boost_enabled")))
         return p
-
-    # -------------------------------------------------------------------- updates
-    def _build_updates(self):
-        from PySide6.QtWidgets import QLineEdit, QProgressBar, QTextBrowser
-        from app.version import GITHUB_REPO, __version__
-        u = Section(tr("s_updates"))
-        ver = QLabel(tr("current_version", v=__version__))
-        ver.setObjectName("Muted")
-        u.add(ver)
-        self.repo = QLineEdit(self.s.get("update_repo") or "")
-        self.repo.setPlaceholderText(GITHUB_REPO)
-        self.repo.setMinimumWidth(300)
-        self.repo.editingFinished.connect(lambda: self.s.set("update_repo", self.repo.text().strip()))
-        u.add(labeled(tr("update_repo"), self.repo))
-        u.add(self._check("auto_update_check"))
-        row = QHBoxLayout()
-        self.check_btn = QPushButton(tr("check_updates"))
-        self.check_btn.setObjectName("Primary")
-        self.check_btn.clicked.connect(self._check_updates)
-        row.addWidget(self.check_btn)
-        self.upd_status = QLabel()
-        self.upd_status.setWordWrap(True)
-        row.addWidget(self.upd_status, 1)
-        u.add(row)
-        # panel shown when a newer release exists
-        self.upd_panel = QFrame()
-        pl = QVBoxLayout(self.upd_panel)
-        pl.setContentsMargins(0, 6, 0, 0)
-        self.upd_title = QLabel()
-        self.upd_title.setObjectName("H2")
-        pl.addWidget(self.upd_title)
-        self.upd_notes = QTextBrowser()
-        self.upd_notes.setOpenExternalLinks(True)
-        self.upd_notes.setMaximumHeight(160)
-        pl.addWidget(self.upd_notes)
-        self.upd_bar = QProgressBar()
-        self.upd_bar.setFixedHeight(6)
-        self.upd_bar.hide()
-        pl.addWidget(self.upd_bar)
-        br = QHBoxLayout()
-        self.upd_install = QPushButton(tr("update_install"))
-        self.upd_install.setObjectName("Primary")
-        self.upd_install.clicked.connect(self._install_update)
-        self.upd_page = QPushButton(tr("release_page"))
-        br.addWidget(self.upd_install)
-        br.addWidget(self.upd_page)
-        br.addStretch(1)
-        pl.addLayout(br)
-        self.upd_panel.hide()
-        u.add(self.upd_panel)
-        self.ctl.update_found.connect(lambda rel, _manual: self._show_release(rel))
-        self.ctl.update_status.connect(self._update_status)
-        self.ctl.update_progress.connect(lambda p: (self.upd_bar.show(), self.upd_bar.setValue(p),
-                                                   self.upd_status.setText(tr("update_downloading", p=p))))
-        if self.ctl.pending_release:
-            self._show_release(self.ctl.pending_release)
-        return u
-
-    def _check_updates(self):
-        self.s.set("update_repo", self.repo.text().strip())
-        self.ctl.check_updates(manual=True)
-
-    def _update_status(self, msg, kind):
-        color = {"error": "#e5484d", "success": "#1f9d55"}.get(kind, "")
-        self.upd_status.setStyleSheet(f"color: {color};" if color else "")
-        self.upd_status.setText(msg)
-        if kind == "error":
-            self.upd_install.setEnabled(True)
-            self.upd_bar.hide()
-
-    def _show_release(self, rel):
-        self.upd_title.setText(tr("update_available", v=rel.version))
-        self.upd_notes.setMarkdown(rel.notes or rel.name)
-        try:
-            self.upd_page.clicked.disconnect()
-        except (RuntimeError, TypeError):
-            pass
-        self.upd_page.clicked.connect(lambda: os.startfile(rel.url))
-        self.upd_panel.show()
-        self.upd_status.setText("")
-
-    def _install_update(self):
-        if self.ctl.pending_release:
-            self.upd_install.setEnabled(False)
-            self.ctl.install_update(self.ctl.pending_release)
 
     # -------------------------------------------------------------------- helpers
     def _check(self, key):

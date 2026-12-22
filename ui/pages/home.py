@@ -1,8 +1,11 @@
 """Home dashboard."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
+import datetime
+import os
+
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from app.i18n import language, relative_time, tr
 from gamestats.stats import fmt_duration
@@ -11,9 +14,43 @@ from ui.widgets.common import HeroBanner, StatTile, h_label, platform_badge
 from ui.widgets.game_grid import GameGrid
 
 
+TOOLS = (("performance", "⚡", "#f59e0b", "#ef4444"), ("protection", "🛡", "#22c55e", "#0ea5e9"),
+         ("specs", "🖥", "#6366f1", "#a855f7"), ("programs", "▤", "#0ea5e9", "#6366f1"),
+         ("update", "⬆", "#ec4899", "#f97316"))
+
+
+class ToolCard(QPushButton):
+    """Clickable quick-tool card: gradient icon, title, one-line description."""
+
+    def __init__(self, key, icon, c1, c2):
+        super().__init__()
+        self.setObjectName("ToolCard")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMinimumHeight(118)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(16, 14, 16, 14)
+        v.setSpacing(6)
+        ic = QLabel(icon)
+        ic.setFixedSize(42, 42)
+        ic.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        ic.setStyleSheet(f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {c1}, stop:1 {c2});"
+                         "border-radius: 12px; font-size: 16pt; color: white;")
+        t = QLabel(tr("home_tool_" + key))
+        t.setObjectName("ToolTitle")
+        d = QLabel(tr("home_tool_" + key + "_d"))
+        d.setObjectName("Small")
+        d.setWordWrap(True)
+        for w in (ic, t, d):
+            w.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            v.addWidget(w)
+        v.addStretch(1)
+
+
 class HomePage(QScrollArea):
     open_game = Signal(int)
     see_all = Signal(str, str)   # sort key, status filter
+    go = Signal(str)             # open a tool page: performance / protection / specs / programs / update
 
     def __init__(self, ctl, palette_fn, parent=None):
         super().__init__(parent)
@@ -25,6 +62,31 @@ class HomePage(QScrollArea):
         self.v = QVBoxLayout(body)
         self.v.setContentsMargins(32, 8, 32, 32)
         self.v.setSpacing(22)
+
+        # greeting + live system chips
+        gh = QHBoxLayout()
+        gv = QVBoxLayout()
+        gv.setSpacing(2)
+        self.greet = QLabel()
+        self.greet.setObjectName("Greeting")
+        self.greet_sub = QLabel()
+        self.greet_sub.setObjectName("Muted")
+        gv.addWidget(self.greet)
+        gv.addWidget(self.greet_sub)
+        gh.addLayout(gv, 1)
+        self.chips = {}
+        for key in ("cpu", "ram", "disk"):
+            c = QLabel()
+            c.setObjectName("LiveChip")
+            c.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            gh.addWidget(c)
+            self.chips[key] = c
+        self.v.addLayout(gh)
+        self._greet()
+        self.live = QTimer(self)
+        self.live.setInterval(2000)
+        self.live.timeout.connect(self._tick)
+        self._tick()
 
         # hero
         self.hero = HeroBanner(palette_fn, 320)
@@ -73,7 +135,21 @@ class HomePage(QScrollArea):
         for t in (self.t_total, self.t_inst, self.t_tracked, self.t_plat):
             tiles.addWidget(t)
         self.v.addLayout(tiles)
-        self._build_companions()
+
+        # quick tools
+        tw = QVBoxLayout()
+        tw.setSpacing(10)
+        tw.addWidget(h_label(tr("home_tools")))
+        tr_row = QHBoxLayout()
+        tr_row.setSpacing(12)
+        self.tool_cards = {}
+        for key, icon, c1, c2 in TOOLS:
+            card = ToolCard(key, icon, c1, c2)
+            card.clicked.connect(lambda _=False, k=key: self.go.emit(k))
+            tr_row.addWidget(card)
+            self.tool_cards[key] = card
+        tw.addLayout(tr_row)
+        self.v.addLayout(tw)
 
         self.rows = {}
         for key, title, sort, status in (("recent", "recently_played", "last", ""),
@@ -103,6 +179,7 @@ class HomePage(QScrollArea):
             wl.addWidget(empty)
             self.rows[key] = (wrap, grid, empty)
             self.v.addWidget(wrap)
+        self._build_companions()
         self.v.addStretch(1)
         ctl.library_changed.connect(self.refresh)
         ctl.covers_changed.connect(lambda _gid: self.refresh_hero())
@@ -160,8 +237,40 @@ class HomePage(QScrollArea):
 
     def showEvent(self, e):
         super().showEvent(e)
+        self._greet()
+        self.live.start()
         if hasattr(self, "companion_rows"):
             self.refresh_companions()     # picks up an install done while TURBEX was open
+
+    def hideEvent(self, e):
+        super().hideEvent(e)
+        self.live.stop()
+
+    # ------------------------------------------------------------ greeting / live
+    def _greet(self):
+        now = datetime.datetime.now()
+        part = "morning" if 5 <= now.hour < 12 else ("afternoon" if 12 <= now.hour < 17 else "evening")
+        self.greet.setText(tr("greet_" + part))
+        self.greet_sub.setText(tr("greet_sub", date=now.strftime("%Y-%m-%d")))
+
+    def _tick(self):
+        try:
+            import psutil
+            cpu = psutil.cpu_percent(interval=None)
+            ram = psutil.virtual_memory().percent
+            disk = psutil.disk_usage(os.environ.get("SystemDrive", "C:") + "\\" if os.name == "nt" else "/").percent
+        except Exception:
+            for c in self.chips.values():
+                c.hide()
+            return
+        for key, val in (("cpu", cpu), ("ram", ram), ("disk", disk)):
+            c = self.chips[key]
+            state = "bad" if val >= 90 else ("warn" if val >= 70 else "ok")
+            c.setText(f"{tr('chip_' + key)}\n{val:.0f}%")
+            if c.property("state") != state:
+                c.setProperty("state", state)
+                c.style().unpolish(c)
+                c.style().polish(c)
 
     def _ctx(self, gid, pos):
         from ui.game_menu import build_game_menu

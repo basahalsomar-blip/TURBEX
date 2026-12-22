@@ -75,6 +75,23 @@ QPushButton#Nav[rtl="true"] {{ text-align: right; border-left: none; border-righ
 QPushButton#Nav:hover {{ background: {p.surface2}; color: {p.text}; }}
 QPushButton#Nav:checked {{ background: {acc_grad}; color: white; border-left: 3px solid white; }}
 QPushButton#Nav[rtl="true"]:checked {{ border-left: none; border-right: 3px solid white; }}
+/* ---------- home */
+#Greeting {{ font-size: 22pt; font-weight: 900; }}
+#LiveChip {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 14px; padding: 8px 16px;
+    min-width: 70px; font-weight: 700; color: {p.text}; }}
+#LiveChip[state="ok"] {{ border-color: {soft('#22c55e', 0.45)}; }}
+#LiveChip[state="warn"] {{ border-color: {soft('#f59e0b', 0.6)}; color: #f59e0b; }}
+#LiveChip[state="bad"] {{ border-color: {soft('#ef4444', 0.6)}; color: #ef4444; }}
+QPushButton#ToolCard {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 16px; text-align: left; padding: 0; }}
+QPushButton#ToolCard:hover {{ border-color: {p.accent}; background: {acc_soft}; }}
+QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}
+#ToolTitle {{ font-size: 11pt; font-weight: 800; }}
+QPushButton#IconBtn {{ padding: 0; font-size: 13pt; border-radius: 19px; }}
+/* ---------- app update */
+#UpdHero {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {soft(p.accent, 0.22)}, stop:1 {p.surface});
+    border: 1px solid {soft(p.accent, 0.35)}; border-radius: 18px; }}
+#UpdLogo {{ background: {acc_grad}; border-radius: 26px; font-size: 34pt; font-weight: 900; color: white; }}
+#UpdKicker {{ font-size: 8pt; font-weight: 800; letter-spacing: 4px; color: {p.accent}; }}
 /* ---------- protection */
 #SecHero {{ background: {acc_soft}; border: 1px solid {soft(p.accent, 0.35)}; border-radius: 18px; }}
 #SecTitle {{ font-size: 18pt; font-weight: 800; }}
