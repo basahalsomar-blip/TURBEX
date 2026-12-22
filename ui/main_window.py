@@ -18,7 +18,9 @@ from ui.pages.details import DetailsPage
 from ui.pages.home import HomePage
 from ui.pages.library import LibraryPage
 from ui.pages.performance import PerformancePage
+from ui.pages.programs import ProgramsPage
 from ui.pages.settings_page import SettingsPage
+from ui.pages.specs import SpecsPage
 from ui.pages.stats import StatsPage
 from ui.widgets.common import ToastHost, fade_in
 
@@ -87,7 +89,8 @@ class MainWindow(QMainWindow):
         self.nav = QButtonGroup(self)
         self.nav_buttons = {}
         for i, (key, icon) in enumerate((("nav_home", "⌂"), ("nav_library", "▦"), ("nav_stats", "▮▯"),
-                                         ("nav_perf", "⚡"), ("nav_settings", "⚙"))):
+                                         ("nav_perf", "⚡"), ("nav_specs", "🖥"), ("nav_programs", "▤"),
+                                         ("nav_settings", "⚙"))):
             b = QPushButton(f"  {icon}   {tr(key)}")
             b.setObjectName("Nav")
             b.setProperty("rtl", "true" if is_rtl() else "false")
@@ -151,9 +154,12 @@ class MainWindow(QMainWindow):
         self.library = LibraryPage(ctl, pal_fn)
         self.stats = StatsPage(ctl, pal_fn)
         self.performance = PerformancePage(ctl)
+        self.specs = SpecsPage(ctl)
+        self.programs = ProgramsPage(ctl)
         self.settings_page = SettingsPage(ctl)
         self.details = DetailsPage(ctl, pal_fn)
-        for p in (self.home, self.library, self.stats, self.performance, self.settings_page, self.details):
+        for p in (self.home, self.library, self.stats, self.performance, self.specs, self.programs,
+                  self.settings_page, self.details):
             self.stack.addWidget(p)
         cv.addWidget(self.stack, 1)
         h.addWidget(content, 1)
@@ -187,7 +193,7 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("Ctrl+N"), self, self.add_game)
         QShortcut(QKeySequence("Alt+Left"), self, self.go_back)
         QShortcut(QKeySequence("Escape"), self, self._escape)
-        for i in range(5):
+        for i in range(7):
             QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self, lambda i=i: self._nav(i, set_button=True))
 
         self._setup_tray()

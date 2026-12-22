@@ -152,7 +152,7 @@ class TurbexApp:
         out.mkdir(parents=True, exist_ok=True)
         w = self.window
         pages = [("home", w.home), ("library", w.library), ("stats", w.stats), ("performance", w.performance),
-                 ("settings", w.settings_page)]
+                 ("specs", w.specs), ("programs", w.programs), ("settings", w.settings_page)]
         if self.ctl.games:
             pages.append(("details", None))
 
