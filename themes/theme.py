@@ -47,13 +47,23 @@ def stylesheet(p: Palette) -> str:
     acc_soft = QColor(p.accent)
     acc_soft = f"rgba({acc_soft.red()},{acc_soft.green()},{acc_soft.blue()},0.16)"
     on_acc = "#ffffff"
+    acc_grad = f"qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {acc_hover}, stop:1 {acc_press})"
+    acc_grad_hover = f"qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {_mix(acc_hover, '#ffffff', 0.12)}, stop:1 {p.accent})"
+    side_grad = f"qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {_mix(p.sidebar, p.accent, 0.06)}, stop:1 {p.sidebar})"
+    risk = {"low": "#22c55e", "medium": "#f59e0b", "high": "#ef4444", "info": p.muted}
+
+    def soft(c, a=0.16):
+        q = QColor(c)
+        return f"rgba({q.red()},{q.green()},{q.blue()},{a})"
+    pills = "\n".join(f'#Pill[kind="{k}"] {{ background: {soft(c)}; color: {c if k != "info" else p.text}; }}'
+                      for k, c in risk.items())
     return f"""
 * {{ font-family: "Segoe UI Variable Display", "Segoe UI", "Tahoma"; font-size: 10pt; color: {p.text}; outline: none; }}
 QMainWindow, #Root {{ background: {p.bg}; }}
 QToolTip {{ background: {p.surface2}; color: {p.text}; border: 1px solid {p.border}; padding: 6px 8px; border-radius: 6px; }}
 
 /* ---------- sidebar */
-#Sidebar {{ background: {p.sidebar}; border-right: 1px solid {p.border}; }}
+#Sidebar {{ background: {side_grad}; border-right: 1px solid {p.border}; }}
 #Sidebar[rtl="true"] {{ border-right: none; border-left: 1px solid {p.border}; }}
 #Brand {{ font-size: 19pt; font-weight: 800; letter-spacing: 4px; color: {p.text}; }}
 #Tagline {{ font-size: 7pt; letter-spacing: 2px; color: {p.muted}; }}
@@ -62,7 +72,8 @@ QPushButton#Nav {{ text-align: left; padding: 10px 14px; border: none; border-ra
     font-weight: 600; color: {p.muted}; background: transparent; }}
 QPushButton#Nav[rtl="true"] {{ text-align: right; }}
 QPushButton#Nav:hover {{ background: {p.surface2}; color: {p.text}; }}
-QPushButton#Nav:checked {{ background: {acc_soft}; color: {p.text}; }}
+QPushButton#Nav:checked {{ background: {acc_soft}; color: {p.text}; border-left: 3px solid {p.accent}; }}
+QPushButton#Nav[rtl="true"]:checked {{ border-left: none; border-right: 3px solid {p.accent}; }}
 QPushButton#Coll {{ text-align: left; padding: 6px 14px; border: none; border-radius: 8px; color: {p.muted}; background: transparent; }}
 QPushButton#Coll[rtl="true"] {{ text-align: right; }}
 QPushButton#Coll:hover {{ background: {p.surface2}; color: {p.text}; }}
@@ -78,8 +89,8 @@ QPushButton {{ background: {p.surface2}; border: 1px solid {p.border}; border-ra
 QPushButton:hover {{ border-color: {_mix(p.border, p.text, 0.25)}; background: {_mix(p.surface2, p.text, 0.05)}; }}
 QPushButton:pressed {{ background: {p.surface}; }}
 QPushButton:disabled {{ color: {p.muted}; }}
-QPushButton#Primary {{ background: {p.accent}; border: none; color: {on_acc}; }}
-QPushButton#Primary:hover {{ background: {acc_hover}; }}
+QPushButton#Primary {{ background: {acc_grad}; border: none; color: {on_acc}; }}
+QPushButton#Primary:hover {{ background: {acc_grad_hover}; }}
 QPushButton#Primary:pressed {{ background: {acc_press}; }}
 QPushButton#Play {{ background: {p.accent}; border: none; color: {on_acc}; font-size: 13pt; font-weight: 800;
     letter-spacing: 2px; padding: 14px 42px; border-radius: 14px; }}
@@ -112,8 +123,24 @@ QSlider::handle:horizontal {{ width: 16px; height: 16px; margin: -6px 0; border-
 
 /* ---------- surfaces */
 #Card, QFrame#Card {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 16px; }}
-#StatTile {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 16px; }}
-#StatValue {{ font-size: 22pt; font-weight: 800; }}
+#StatTile {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {_mix(p.surface, p.accent, 0.07)}, stop:1 {p.surface});
+    border: 1px solid {p.border}; border-radius: 16px; }}
+#StatValue {{ font-size: 22pt; font-weight: 800; color: {_mix(p.text, p.accent, 0.25)}; }}
+
+/* ---------- performance page */
+#CatBar {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 14px; }}
+QPushButton#CatPill {{ background: transparent; border: none; border-radius: 10px; padding: 9px 16px; color: {p.muted}; font-weight: 700; }}
+QPushButton#CatPill:hover {{ background: {p.surface2}; color: {p.text}; }}
+QPushButton#CatPill:checked {{ background: {acc_grad}; color: {on_acc}; }}
+#TweakCard {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 16px; }}
+#TweakCard:hover {{ border-color: {_mix(p.border, p.accent, 0.55)}; }}
+#TweakCard[applied="true"] {{ border-color: {_mix(p.border, '#22c55e', 0.45)}; }}
+#TweakTitle {{ font-size: 11.5pt; font-weight: 700; }}
+#TweakState {{ color: {p.muted}; font-size: 8.5pt; font-weight: 700; }}
+#TweakState[on="true"] {{ color: #22c55e; }}
+#Pill {{ border-radius: 9px; padding: 2px 10px; font-size: 8pt; font-weight: 700; }}
+{pills}
+#Notice {{ background: {soft('#f59e0b', 0.10)}; border: 1px solid {soft('#f59e0b', 0.35)}; border-radius: 14px; }}
 #StatLabel {{ color: {p.muted}; font-size: 9pt; }}
 #H1 {{ font-size: 22pt; font-weight: 800; }}
 #H2 {{ font-size: 13.5pt; font-weight: 700; }}

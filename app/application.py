@@ -78,6 +78,16 @@ class TurbexApp:
         self.server = None
 
     def _already_running(self) -> bool:
+        if "--replace" in self.argv:
+            # restarted as administrator: give the previous TURBEX time to quit
+            import time
+            for _ in range(50):
+                probe = QLocalSocket()
+                probe.connectToServer(INSTANCE_KEY)
+                if not probe.waitForConnected(200):
+                    break
+                probe.disconnectFromServer()
+                time.sleep(0.2)
         sock = QLocalSocket()
         sock.connectToServer(INSTANCE_KEY)
         if sock.waitForConnected(300):
@@ -123,6 +133,8 @@ class TurbexApp:
             QTimer.singleShot(400, lambda: self.ctl.start_scan(silent=True))
         else:
             QTimer.singleShot(400, self.ctl.fetch_covers)
+        if "--page=performance" in self.argv:
+            QTimer.singleShot(0, self.window.show_performance)
         QTimer.singleShot(6000, self.ctl.auto_check_updates)
         # TURBEX often stays in the tray for days: keep checking (the controller limits it to once per 6 h)
         self._update_timer = QTimer()
@@ -139,7 +151,8 @@ class TurbexApp:
         out = Path(folder)
         out.mkdir(parents=True, exist_ok=True)
         w = self.window
-        pages = [("home", w.home), ("library", w.library), ("stats", w.stats), ("settings", w.settings_page)]
+        pages = [("home", w.home), ("library", w.library), ("stats", w.stats), ("performance", w.performance),
+                 ("settings", w.settings_page)]
         if self.ctl.games:
             pages.append(("details", None))
 
