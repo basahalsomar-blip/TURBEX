@@ -1,0 +1,286 @@
+"""Game Details page."""
+from __future__ import annotations
+
+import datetime as dt
+
+from PySide6.QtCore import QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QPainter, QPainterPath
+from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy,
+                               QVBoxLayout, QWidget)
+
+from app.i18n import language, relative_time, tr
+from gamestats.stats import fmt_duration
+from integrations import catalog
+from ui.widgets.common import HeroBanner, platform_badge
+from ui.widgets.covers import cover_cache, paint_fallback
+
+
+class CoverView(QWidget):
+    def __init__(self, palette_fn, w=200):
+        super().__init__()
+        self.palette_fn = palette_fn
+        self.path, self.title = None, ""
+        self.setFixedSize(w, int(w * 1.5))
+        cover_cache().ready.connect(lambda p: self.update() if p == self.path else None)
+
+    def set(self, path, title):
+        self.path, self.title = path, title
+        self.update()
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        clip = QPainterPath()
+        clip.addRoundedRect(r, 14, 14)
+        pm = cover_cache().get(self.path, QSize(int(r.width() * 1.5), int(r.height() * 1.5))) if self.path else None
+        if pm:
+            p.setClipPath(clip)
+            s = max(r.width() / pm.width(), r.height() / pm.height())
+            tw, th = pm.width() * s, pm.height() * s
+            p.drawPixmap(QRectF(r.x() - (tw - r.width()) / 2, r.y() - (th - r.height()) / 2, tw, th), pm,
+                         QRectF(0, 0, pm.width(), pm.height()))
+        else:
+            paint_fallback(p, r, self.title, 14, self.palette_fn().qc("accent"))
+
+
+class DetailsPage(QScrollArea):
+    back = Signal()
+
+    def __init__(self, ctl, palette_fn, parent=None):
+        super().__init__(parent)
+        self.ctl, self.palette_fn = ctl, palette_fn
+        self.game_id = None
+        self.setWidgetResizable(True)
+        body = QWidget()
+        self.setWidget(body)
+        v = QVBoxLayout(body)
+        v.setContentsMargins(32, 8, 32, 32)
+        v.setSpacing(20)
+
+        top = QHBoxLayout()
+        b = QPushButton("←  " + tr("back") if language() != "ar" else "→  " + tr("back"))
+        b.setObjectName("Ghost")
+        b.setCursor(Qt.CursorShape.PointingHandCursor)
+        b.clicked.connect(self.back)
+        top.addWidget(b)
+        top.addStretch(1)
+        v.addLayout(top)
+
+        self.hero = HeroBanner(palette_fn, 360)
+        hl = QHBoxLayout()
+        hl.setSpacing(28)
+        self.cover = CoverView(palette_fn, 196)
+        hl.addWidget(self.cover, 0, Qt.AlignmentFlag.AlignBottom)
+        info = QVBoxLayout()
+        info.addStretch(1)
+        self.badges = QHBoxLayout()
+        self.badges.setSpacing(6)
+        info.addLayout(self.badges)
+        from app.i18n import is_rtl
+        side = Qt.AlignmentFlag.AlignAbsolute | (Qt.AlignmentFlag.AlignRight if is_rtl() else Qt.AlignmentFlag.AlignLeft)
+        self.title = QLabel()
+        self.title.setObjectName("HeroTitle")
+        self.title.setWordWrap(True)
+        self.title.setAlignment(side)
+        info.addWidget(self.title)
+        self.sub = QLabel()
+        self.sub.setObjectName("HeroSub")
+        self.sub.setAlignment(side)
+        info.addWidget(self.sub)
+        info.addSpacing(12)
+        btns = QHBoxLayout()
+        btns.setSpacing(10)
+        self.play = QPushButton()
+        self.play.setObjectName("Play")
+        self.play.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.play.clicked.connect(self._primary)
+        self.manage = QPushButton(tr("manage") + "  ▾")
+        self.manage.setObjectName("Glass")
+        self.manage.clicked.connect(self._manage)
+        self.store = QPushButton(tr("store_page"))
+        self.store.setObjectName("Glass")
+        self.store.clicked.connect(lambda: self.ctl.open_store_page(self.game_id))
+        self.uninstall = QPushButton(tr("uninstall"))
+        self.uninstall.setObjectName("Glass")
+        self.uninstall.clicked.connect(lambda: self.ctl.uninstall(self.game_id, self))
+        self.fav = QPushButton("☆")
+        self.fav.setObjectName("Glass")
+        self.fav.setFixedWidth(46)
+        self.fav.clicked.connect(lambda: self.ctl.toggle_favorite(self.game_id))
+        self.perf = QPushButton()
+        self.perf.setObjectName("Glass")
+        self.perf.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.perf.clicked.connect(self._perf_menu)
+        for w in (self.play, self.manage, self.perf, self.store, self.uninstall, self.fav):
+            btns.addWidget(w)
+        btns.addStretch(1)
+        info.addLayout(btns)
+        hl.addLayout(info, 1)
+        self.hero.content.addStretch(1)
+        self.hero.content.addLayout(hl)
+        v.addWidget(self.hero)
+
+        cards = QHBoxLayout()
+        cards.setSpacing(16)
+        self.info_card = QFrame()
+        self.info_card.setObjectName("Card")
+        self.grid = QGridLayout(self.info_card)
+        self.grid.setContentsMargins(22, 18, 22, 18)
+        self.grid.setHorizontalSpacing(24)
+        self.grid.setVerticalSpacing(12)
+        cards.addWidget(self.info_card, 3)
+        self.sess_card = QFrame()
+        self.sess_card.setObjectName("Card")
+        self.sess = QVBoxLayout(self.sess_card)
+        self.sess.setContentsMargins(22, 18, 22, 18)
+        cards.addWidget(self.sess_card, 2)
+        v.addLayout(cards)
+        self.notes = QLabel()
+        self.notes.setWordWrap(True)
+        self.notes.setObjectName("Muted")
+        v.addWidget(self.notes)
+        v.addStretch(1)
+        ctl.library_changed.connect(lambda: self.game_id and self.show_game(self.game_id))
+        ctl.covers_changed.connect(lambda gid: gid == self.game_id and self.show_game(gid))
+        ctl.running_changed.connect(lambda gid, on: gid == self.game_id and self._update_play())
+
+    def _update_perf(self):
+        from core import boost
+        from ui.perf import profile_name
+        g = self.ctl.game(self.game_id)
+        if g is None:
+            return
+        if not self.ctl.settings.get("boost_enabled"):
+            self.perf.setText("⚡ " + tr("boost_off"))
+            return
+        gs = self.ctl.db.get_game_settings(g.id)
+        prof = boost.effective_profile(self.ctl.settings.get, gs, g.title, g.categories)
+        self.perf.setText("⚡ " + profile_name(prof))
+        self.perf.setToolTip(tr("boost_desc_" + prof) if prof in ("gpu", "fps", "balanced", "custom", "off") else "")
+
+    def _perf_menu(self):
+        from PySide6.QtWidgets import QMenu
+        from ui.perf import add_profile_menu
+        holder = QMenu(self)
+        sub = add_profile_menu(holder, self.ctl, self.game_id)
+        sub.addSeparator()
+        from ui.dialogs.dialogs import GameSettingsDialog
+        sub.addAction(tr("game_settings"), lambda: GameSettingsDialog(self.ctl.db, self.ctl.game(self.game_id), self,
+                                                                      self.ctl).exec())
+        from PySide6.QtCore import QTimer
+        sub.aboutToHide.connect(lambda: QTimer.singleShot(0, self._update_perf))
+        sub.exec(self.perf.mapToGlobal(self.perf.rect().bottomLeft()))
+
+    def show_game(self, game_id: int):
+        g = self.ctl.game(game_id)
+        if g is None:
+            self.back.emit()
+            return
+        self.game_id = game_id
+        lang = language()
+        self.hero.set_image(g.hero_path or g.cover_path, g.title)
+        self.cover.set(g.cover_path, g.title)
+        while self.badges.count():
+            it = self.badges.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        for s in dict.fromkeys(g.platforms):
+            self.badges.addWidget(platform_badge(s))
+        self.badges.addStretch(1)
+        self.title.setText(g.title)
+        sub = tr("installed") if g.installed else tr("not_installed")
+        if g.categories:
+            sub += "   •   " + ", ".join(g.categories)
+        self.sub.setText(sub)
+        self.fav.setText("★" if g.favorite else "☆")
+        self.store.setVisible(self.ctl.has_store(g))
+        self.uninstall.setVisible(g.installed and self.ctl.uninstall_supported(g))
+        self._update_play()
+        self._update_perf()
+
+        while self.grid.count():
+            it = self.grid.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        rows = []
+        src = g.primary_source
+        rows.append((tr("platform"), " · ".join(catalog.display_name(s.source) for s in g.sources)))
+        rows.append((tr("status"), tr("installed") if g.installed else tr("not_installed")))
+        rows.append((tr("path"), g.install_path or tr("not_available")))
+        rows.append((tr("last_played"), relative_time(g.last_played) if g.last_played else tr("never")))
+        rows.append((tr("tracked_time"), fmt_duration(g.tracked_seconds, lang) if g.tracked_seconds else tr("not_available")))
+        for s in g.sources:
+            if s.platform_playtime_min:
+                rows.append((tr("platform_time", p=catalog.display_name(s.source)),
+                             fmt_duration(s.platform_playtime_min * 60, lang)))
+        rows.append((tr("launches"), str(g.launch_count)))
+        if g.launch_count:
+            rows.append((tr("avg_session"), fmt_duration(g.tracked_seconds / g.launch_count, lang)))
+        for i, (k, val) in enumerate(rows):
+            kl = QLabel(k)
+            kl.setObjectName("Muted")
+            vl = QLabel(val)
+            vl.setWordWrap(True)
+            vl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            self.grid.addWidget(kl, i, 0, Qt.AlignmentFlag.AlignTop)
+            self.grid.addWidget(vl, i, 1)
+        self.grid.setColumnStretch(1, 1)
+
+        while self.sess.count():
+            it = self.sess.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        h = QLabel(tr("recent_sessions"))
+        h.setObjectName("H2")
+        self.sess.addWidget(h)
+        sessions = self.ctl.db.sessions(game_id=game_id)[:8]
+        if not sessions:
+            e = QLabel(tr("no_sessions"))
+            e.setObjectName("Muted")
+            e.setWordWrap(True)
+            self.sess.addWidget(e)
+        for s in sessions:
+            row = QHBoxLayout()
+            d = QLabel(dt.datetime.fromtimestamp(s["started_at"]).strftime("%Y-%m-%d  %H:%M"))
+            d.setObjectName("Muted")
+            row.addWidget(d)
+            row.addStretch(1)
+            row.addWidget(QLabel(fmt_duration(s["duration_s"], lang)))
+            w = QWidget()
+            w.setLayout(row)
+            self.sess.addWidget(w)
+        self.sess.addStretch(1)
+        self.notes.setText(g.notes)
+        self.notes.setVisible(bool(g.notes))
+        self.verticalScrollBar().setValue(0)
+
+    def _update_play(self):
+        g = self.ctl.game(self.game_id) if self.game_id else None
+        if not g:
+            return
+        if self.ctl.is_running(g.id):
+            self.play.setText("●  " + tr("running"))
+            self.play.setProperty("state", "running")
+        elif g.installed:
+            self.play.setText("▶  " + tr("play"))
+            self.play.setProperty("state", "")
+        else:
+            has_install = bool(self.ctl.launcher.install_target(g))
+            self.play.setText(tr("install") if any(s.source == "steam" for s in g.sources) else tr("open_store"))
+            self.play.setProperty("state", "store")
+            self.play.setEnabled(has_install)
+        if g.installed:
+            self.play.setEnabled(True)
+        self.play.style().unpolish(self.play)
+        self.play.style().polish(self.play)
+
+    def _primary(self):
+        if self.game_id:
+            self.ctl.play(self.game_id, self)
+
+    def _manage(self):
+        from ui.game_menu import build_game_menu
+        m = build_game_menu(self.ctl, self.game_id, self, include_play=False)
+        m.exec(self.manage.mapToGlobal(self.manage.rect().bottomLeft()))

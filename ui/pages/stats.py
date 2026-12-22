@@ -1,0 +1,189 @@
+"""Statistics page: totals, period bar chart, per-game table."""
+from __future__ import annotations
+
+import datetime as dt
+
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath
+from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QHeaderView, QLabel, QPushButton, QScrollArea,
+                               QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+
+from app.i18n import is_rtl, language, relative_time, tr
+from gamestats import stats
+from ui.widgets.common import StatTile, h_label
+
+
+class BarChart(QWidget):
+    def __init__(self, palette_fn):
+        super().__init__()
+        self.palette_fn = palette_fn
+        self.data = []   # [(label, seconds)]
+        self.setMinimumHeight(240)
+        self.setMouseTracking(True)
+        self.hover = -1
+
+    def set_data(self, data):
+        self.data = data
+        self.update()
+
+    def _bars(self):
+        n = max(1, len(self.data))
+        left, right, top, bottom = 12, 12, 28, 30
+        w = self.width() - left - right
+        slot = w / n
+        bw = min(46, slot * 0.62)
+        return left, top, bottom, slot, bw
+
+    def mouseMoveEvent(self, e):
+        left, top, bottom, slot, bw = self._bars()
+        i = int((e.position().x() - left) // slot)
+        if is_rtl():
+            i = len(self.data) - 1 - i
+        self.hover = i if 0 <= i < len(self.data) else -1
+        self.update()
+
+    def leaveEvent(self, e):
+        self.hover = -1
+        self.update()
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pal = self.palette_fn()
+        left, top, bottom, slot, bw = self._bars()
+        h = self.height() - top - bottom
+        mx = max([s for _, s in self.data] + [1])
+        f = QFont(self.font())
+        f.setPointSizeF(8)
+        p.setFont(f)
+        p.setPen(QColor(pal.border))
+        for k in range(4):
+            y = top + h * k / 3
+            p.drawLine(left, int(y), self.width() - 12, int(y))
+        for i, (label, secs) in enumerate(self.data):
+            pos = (len(self.data) - 1 - i) if is_rtl() else i
+            x = left + pos * slot + (slot - bw) / 2
+            bh = max(3 if secs else 0, h * secs / mx)
+            r = QRectF(x, top + h - bh, bw, bh)
+            path = QPainterPath()
+            path.addRoundedRect(r, 6, 6)
+            c = pal.qc("accent")
+            if i != self.hover:
+                c.setAlpha(200)
+            p.fillPath(path, c)
+            p.setPen(pal.qc("muted"))
+            p.drawText(QRectF(left + pos * slot, top + h + 6, slot, 20), Qt.AlignmentFlag.AlignCenter, label)
+            if i == self.hover and secs:
+                p.setPen(pal.qc("text"))
+                p.drawText(QRectF(x - 30, r.top() - 22, bw + 60, 18), Qt.AlignmentFlag.AlignCenter,
+                           stats.fmt_duration(secs, language()))
+
+
+class StatsPage(QScrollArea):
+    def __init__(self, ctl, palette_fn, parent=None):
+        super().__init__(parent)
+        self.ctl = ctl
+        self.setWidgetResizable(True)
+        body = QWidget()
+        self.setWidget(body)
+        v = QVBoxLayout(body)
+        v.setContentsMargins(32, 8, 32, 32)
+        v.setSpacing(18)
+        v.addWidget(h_label(tr("stats_title"), "H1"))
+        note = QLabel(tr("stats_note"))
+        note.setObjectName("Muted")
+        note.setWordWrap(True)
+        v.addWidget(note)
+        tiles = QHBoxLayout()
+        tiles.setSpacing(14)
+        self.t_total = StatTile(tr("total_time"))
+        self.t_sess = StatTile(tr("sessions"))
+        self.t_avg = StatTile(tr("avg_session"))
+        self.t_last = StatTile(tr("last_session"))
+        self.t_plat = StatTile(tr("platform_reported"))
+        for t in (self.t_total, self.t_sess, self.t_avg, self.t_last, self.t_plat):
+            tiles.addWidget(t)
+        v.addLayout(tiles)
+
+        card = QFrame()
+        card.setObjectName("Card")
+        cl = QVBoxLayout(card)
+        cl.setContentsMargins(20, 16, 20, 16)
+        head = QHBoxLayout()
+        self.period_title = h_label(tr("week"))
+        head.addWidget(self.period_title)
+        head.addStretch(1)
+        self.period = QButtonGroup(self)
+        for i, key in enumerate(("week", "month", "year")):
+            b = QPushButton(tr(key))
+            b.setCheckable(True)
+            b.setObjectName("Ghost")
+            b.setChecked(i == 0)
+            self.period.addButton(b, i)
+            head.addWidget(b)
+        self.period.idClicked.connect(lambda _: self.refresh())
+        cl.addLayout(head)
+        self.chart = BarChart(palette_fn)
+        cl.addWidget(self.chart)
+        v.addWidget(card)
+
+        tcard = QFrame()
+        tcard.setObjectName("Card")
+        tl = QVBoxLayout(tcard)
+        tl.setContentsMargins(20, 16, 20, 16)
+        tl.addWidget(h_label(tr("top_games")))
+        self.table = QTableWidget(0, 5)
+        self.table.setHorizontalHeaderLabels([tr("game"), tr("time"), tr("sessions"), tr("average"), tr("last_played")])
+        self.table.verticalHeader().hide()
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.table.setShowGrid(False)
+        self.table.setMinimumHeight(260)
+        tl.addWidget(self.table)
+        self.empty = QLabel(tr("no_sessions"))
+        self.empty.setObjectName("Muted")
+        tl.addWidget(self.empty)
+        v.addWidget(tcard)
+        v.addStretch(1)
+        ctl.library_changed.connect(self.refresh)
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self.refresh()
+
+    def refresh(self):
+        if not self.isVisible():
+            return
+        lang = language()
+        s = stats.summary(self.ctl.db)
+        self.t_total.set(stats.fmt_duration(s.total_seconds, lang) if s.total_seconds else "0")
+        self.t_sess.set(str(s.sessions))
+        self.t_avg.set(stats.fmt_duration(s.avg_session, lang) if s.sessions else "—")
+        if s.last_session:
+            self.t_last.set(relative_time(s.last_session.get("ended_at") or s.last_session["started_at"]))
+            self.t_last.label.setText(f'{tr("last_session")} · {s.last_session["title"]}')
+        else:
+            self.t_last.set("—")
+        self.t_plat.set(stats.fmt_duration(s.platform_reported_minutes * 60, lang) if s.platform_reported_minutes
+                        else tr("not_available"))
+        pid = self.period.checkedId()
+        self.period_title.setText(tr(("week", "month", "year")[max(0, pid)]))
+        if pid == 2:
+            data = [(d.strftime("%b") if lang != "ar" else str(d.month), v) for d, v in stats.monthly_buckets(self.ctl.db, 12)]
+        elif pid == 1:
+            data = [(d.strftime("%d"), v) for d, v in stats.daily_buckets(self.ctl.db, 30)]
+        else:
+            data = [(d.strftime("%a") if lang != "ar" else d.strftime("%d/%m"), v)
+                    for d, v in stats.daily_buckets(self.ctl.db, 7)]
+        self.chart.set_data(data)
+        rows = s.per_game[:50]
+        self.table.setRowCount(len(rows))
+        for i, gs in enumerate(rows):
+            vals = [gs.title, stats.fmt_duration(gs.seconds, lang), str(gs.launches),
+                    stats.fmt_duration(gs.avg_seconds, lang), relative_time(gs.last_session)]
+            for j, val in enumerate(vals):
+                it = QTableWidgetItem(val)
+                self.table.setItem(i, j, it)
+        self.table.setVisible(bool(rows))
+        self.empty.setVisible(not rows)

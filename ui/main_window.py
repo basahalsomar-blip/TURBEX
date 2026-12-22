@@ -1,0 +1,447 @@
+"""Main window: sidebar navigation, top bar (search / scan / add), page stack, tray."""
+from __future__ import annotations
+
+import sys
+
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QAction, QIcon, QKeySequence, QShortcut
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow,
+                               QMenu, QProgressBar, QPushButton, QScrollArea, QStackedWidget, QSystemTrayIcon,
+                               QVBoxLayout, QWidget)
+
+from app import paths
+from app.i18n import is_rtl, tr
+from themes.theme import make_palette
+from ui.command_palette import CommandPalette
+from ui.dialogs.dialogs import AddGameDialog
+from ui.pages.details import DetailsPage
+from ui.pages.home import HomePage
+from ui.pages.library import LibraryPage
+from ui.pages.settings_page import SettingsPage
+from ui.pages.stats import StatsPage
+from ui.widgets.common import ToastHost, fade_in
+
+
+def dark_titlebar(win, dark=True):
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        hwnd = int(win.winId())
+        val = ctypes.c_int(1 if dark else 0)
+        for attr in (20, 19):  # DWMWA_USE_IMMERSIVE_DARK_MODE (Win10 2004+/Win11), older Win10 builds
+            if ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(val), ctypes.sizeof(val)) == 0:
+                break
+    except Exception:
+        pass
+
+
+class MainWindow(QMainWindow):
+    rebuild_requested = Signal()
+
+    def __init__(self, ctl, app_icon: QIcon):
+        super().__init__()
+        self.ctl = ctl
+        self.app_icon = app_icon
+        self.really_quit = False
+        self.setWindowTitle("TURBEX")
+        self.setWindowIcon(app_icon)
+        self.setMinimumSize(980, 640)
+        self.resize(1440, 900)
+        self.palette_ = make_palette(ctl.settings.get("theme"), ctl.settings.get("accent"))
+        pal_fn = lambda: self.palette_
+        self.setLayoutDirection(Qt.LayoutDirection.RightToLeft if is_rtl() else Qt.LayoutDirection.LeftToRight)
+
+        root = QWidget()
+        root.setObjectName("Root")
+        self.setCentralWidget(root)
+        h = QHBoxLayout(root)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(0)
+
+        # ---------------------------------------------------------------- sidebar
+        side = QFrame()
+        side.setObjectName("Sidebar")
+        side.setProperty("rtl", "true" if is_rtl() else "false")
+        side.setFixedWidth(236)
+        sv = QVBoxLayout(side)
+        sv.setContentsMargins(14, 22, 14, 16)
+        sv.setSpacing(4)
+        brand = QHBoxLayout()
+        logo = QLabel()
+        logo.setPixmap(app_icon.pixmap(38, 38))
+        brand.addWidget(logo)
+        bt = QVBoxLayout()
+        bt.setSpacing(0)
+        name = QLabel("TURBEX")
+        name.setObjectName("Brand")
+        tag = QLabel(tr("tagline"))
+        tag.setObjectName("Tagline")
+        bt.addWidget(name)
+        bt.addWidget(tag)
+        brand.addLayout(bt)
+        brand.addStretch(1)
+        sv.addLayout(brand)
+        sv.addSpacing(22)
+        self.nav = QButtonGroup(self)
+        self.nav_buttons = {}
+        for i, (key, icon) in enumerate((("nav_home", "⌂"), ("nav_library", "▦"), ("nav_stats", "▮▯"), ("nav_settings", "⚙"))):
+            b = QPushButton(f"  {icon}   {tr(key)}")
+            b.setObjectName("Nav")
+            b.setProperty("rtl", "true" if is_rtl() else "false")
+            b.setCheckable(True)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.nav.addButton(b, i)
+            self.nav_buttons[key] = b
+            sv.addWidget(b)
+        self.nav.idClicked.connect(self._nav)
+        lab = QLabel(tr("collections"))
+        lab.setObjectName("SectionLabel")
+        sv.addSpacing(10)
+        sv.addWidget(lab)
+        self.coll_area = QScrollArea()
+        self.coll_area.setWidgetResizable(True)
+        cw = QWidget()
+        self.coll_box = QVBoxLayout(cw)
+        self.coll_box.setContentsMargins(0, 0, 0, 0)
+        self.coll_box.setSpacing(1)
+        self.coll_area.setWidget(cw)
+        sv.addWidget(self.coll_area, 1)
+        self.scan_label = QLabel()
+        self.scan_label.setObjectName("Small")
+        self.scan_bar = QProgressBar()
+        self.scan_bar.setFixedHeight(5)
+        self.scan_label.hide()
+        self.scan_bar.hide()
+        sv.addWidget(self.scan_label)
+        sv.addWidget(self.scan_bar)
+        h.addWidget(side)
+
+        # ---------------------------------------------------------------- content
+        content = QWidget()
+        cv = QVBoxLayout(content)
+        cv.setContentsMargins(0, 18, 0, 0)
+        cv.setSpacing(10)
+        top = QHBoxLayout()
+        top.setContentsMargins(32, 0, 32, 0)
+        top.setSpacing(10)
+        self.search = QLineEdit()
+        self.search.setObjectName("Search")
+        self.search.setPlaceholderText(tr("search_placeholder"))
+        self.search.setClearButtonEnabled(True)
+        self.search.setMaximumWidth(560)
+        self.search.textChanged.connect(self._search_changed)
+        top.addWidget(self.search, 1)
+        top.addStretch(0)
+        self.scan_btn = QPushButton("⟳  " + tr("scan"))
+        self.scan_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.scan_btn.clicked.connect(lambda: ctl.start_scan())
+        add = QPushButton("+  " + tr("add_game"))
+        add.setObjectName("Primary")
+        add.setCursor(Qt.CursorShape.PointingHandCursor)
+        add.clicked.connect(self.add_game)
+        top.addWidget(self.scan_btn)
+        top.addWidget(add)
+        cv.addLayout(top)
+
+        self.stack = QStackedWidget()
+        self.home = HomePage(ctl, pal_fn)
+        self.library = LibraryPage(ctl, pal_fn)
+        self.stats = StatsPage(ctl, pal_fn)
+        self.settings_page = SettingsPage(ctl)
+        self.details = DetailsPage(ctl, pal_fn)
+        for p in (self.home, self.library, self.stats, self.settings_page, self.details):
+            self.stack.addWidget(p)
+        cv.addWidget(self.stack, 1)
+        h.addWidget(content, 1)
+
+        self.home.open_game.connect(self.open_details)
+        self.home.see_all.connect(self._see_all)
+        self.home.hero_add.clicked.connect(self.add_game)
+        self.library.open_game.connect(self.open_details)
+        self.details.back.connect(self.go_back)
+        self.settings_page.appearance_changed.connect(self.apply_theme)
+        self.settings_page.language_changed.connect(self.rebuild_requested)
+        self.prev_index = 0
+
+        self.palette_popup = CommandPalette(ctl, root)
+        self.palette_popup.open_game.connect(self.open_details)
+        self.palette_popup.play_game.connect(lambda gid: ctl.play(gid, self))
+        self.toasts = ToastHost(root)
+
+        ctl.toast.connect(self.toast)
+        ctl.scan_state.connect(self._scan_state)
+        ctl.scan_progress.connect(self._scan_progress)
+        ctl.library_changed.connect(self.refresh_collections)
+        ctl.window_action.connect(self._window_action)
+        ctl.running_changed.connect(lambda *_: self._update_tray_menu())
+        ctl.update_found.connect(self._update_found)
+        self._update_dlg = None
+
+        QShortcut(QKeySequence("Ctrl+K"), self, self.palette_popup.open)
+        QShortcut(QKeySequence("Ctrl+F"), self, lambda: (self.search.setFocus(), self.search.selectAll()))
+        QShortcut(QKeySequence("F5"), self, lambda: ctl.start_scan())
+        QShortcut(QKeySequence("Ctrl+N"), self, self.add_game)
+        QShortcut(QKeySequence("Alt+Left"), self, self.go_back)
+        QShortcut(QKeySequence("Escape"), self, self._escape)
+        for i in range(4):
+            QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self, lambda i=i: self._nav(i, set_button=True))
+
+        self._setup_tray()
+        self.apply_theme()
+        self.refresh_collections()
+        self.nav_buttons["nav_home"].setChecked(True)
+
+    # ------------------------------------------------------------------ theme
+    def apply_theme(self):
+        self.palette_ = make_palette(self.ctl.settings.get("theme"), self.ctl.settings.get("accent"))
+        from themes.theme import stylesheet
+        QApplication.instance().setStyleSheet(stylesheet(self.palette_))
+        dark_titlebar(self, self.palette_.dark)
+        for w in (self.home, self.library, self.details, self.stats):
+            w.update()
+            w.viewport().update() if hasattr(w, "viewport") else None
+        self.library.grid.viewport().update()
+
+    # ------------------------------------------------------------------ navigation
+    def _nav(self, idx, set_button=False):
+        if set_button:
+            self.nav.button(idx).setChecked(True)
+        self.stack.setCurrentIndex(idx)
+        fade_in(self.stack.currentWidget())
+        for b in self.coll_buttons():
+            b.setChecked(False)
+        if idx == 1 and not set_button:
+            self.library.set_view(status="")
+
+    def open_details(self, game_id):
+        if self.stack.currentWidget() is not self.details:
+            self.prev_index = self.stack.currentIndex()
+        self.details.show_game(game_id)
+        self.stack.setCurrentWidget(self.details)
+        fade_in(self.details)
+
+    def go_back(self):
+        if self.stack.currentWidget() is self.details:
+            self.stack.setCurrentIndex(self.prev_index)
+            fade_in(self.stack.currentWidget())
+
+    def _escape(self):
+        if self.palette_popup.isVisible():
+            self.palette_popup.hide()
+        elif self.stack.currentWidget() is self.details:
+            self.go_back()
+        elif self.search.text():
+            self.search.clear()
+
+    def _see_all(self, sort, status):
+        self.nav_buttons["nav_library"].setChecked(True)
+        self.stack.setCurrentWidget(self.library)
+        self.library.set_view(sort, status)
+        fade_in(self.library)
+
+    def _search_changed(self, text):
+        self.library.set_query(text)
+        if text and self.stack.currentWidget() is not self.library:
+            self.nav_buttons["nav_library"].setChecked(True)
+            self.stack.setCurrentWidget(self.library)
+
+    def coll_buttons(self):
+        return [self.coll_box.itemAt(i).widget() for i in range(self.coll_box.count())
+                if isinstance(self.coll_box.itemAt(i).widget(), QPushButton)]
+
+    def refresh_collections(self):
+        while self.coll_box.count():
+            it = self.coll_box.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        counts = {}
+        for g in self.ctl.games:
+            for c in g.categories:
+                counts[c] = counts.get(c, 0) + 1
+        fav = sum(1 for g in self.ctl.games if g.favorite)
+        items = [("★  " + tr("favorites"), None, fav)]
+        for c in self.ctl.db.list_categories():
+            icon = "▤" if c["kind"] == "collection" else "#"
+            items.append((f"{icon}  {c['name']}", c["name"], counts.get(c["name"], 0)))
+        for label, name, n in items:
+            b = QPushButton(f"{label}   {n}" if n else label)
+            b.setObjectName("Coll")
+            b.setProperty("rtl", "true" if is_rtl() else "false")
+            b.setCheckable(True)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _=False, nm=name, btn=b: self._open_collection(nm, btn))
+            if name:
+                b.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+                b.customContextMenuRequested.connect(lambda pos, nm=name, btn=b: self._coll_menu(nm, btn, pos))
+            self.coll_box.addWidget(b)
+        nb = QPushButton("+  " + tr("new_collection"))
+        nb.setObjectName("Coll")
+        nb.setProperty("rtl", "true" if is_rtl() else "false")
+        nb.clicked.connect(self._new_collection)
+        self.coll_box.addWidget(nb)
+        self.coll_box.addStretch(1)
+
+    def _open_collection(self, name, btn):
+        for b in self.coll_buttons():
+            b.setChecked(b is btn)
+        self.nav.setExclusive(False)
+        for b in self.nav.buttons():
+            b.setChecked(False)
+        self.nav.setExclusive(True)
+        self.stack.setCurrentWidget(self.library)
+        if name is None:
+            self.library.show_favorites()
+        else:
+            self.library.set_category(name)
+        fade_in(self.library)
+
+    def _new_collection(self):
+        from PySide6.QtWidgets import QInputDialog
+        name, ok = QInputDialog.getText(self, tr("new_collection"), tr("name"))
+        if ok and name.strip():
+            self.ctl.db.create_category(name.strip(), "collection")
+
+    def _coll_menu(self, name, btn, pos):
+        from PySide6.QtWidgets import QInputDialog, QMessageBox
+        cat = next((c for c in self.ctl.db.list_categories() if c["name"] == name), None)
+        if not cat:
+            return
+        m = QMenu(self)
+
+        def rename():
+            n, ok = QInputDialog.getText(self, tr("rename"), tr("name"), text=name)
+            if ok and n.strip():
+                self.ctl.db.rename_category(cat["id"], n)
+
+        def delete():
+            if QMessageBox.question(self, tr("delete"), f"{tr('delete')} “{name}”?") == QMessageBox.StandardButton.Yes:
+                self.ctl.db.delete_category(cat["id"])
+        m.addAction(tr("rename"), rename)
+        m.addAction(tr("delete"), delete)
+        m.exec(btn.mapToGlobal(pos))
+
+    # ------------------------------------------------------------------ actions
+    def add_game(self):
+        dlg = AddGameDialog(self)
+        if dlg.exec():
+            v = dlg.values()
+            gid = self.ctl.add_manual(v["title"], v["exe"], v["args"], None, v["kind"])
+            if v["cover"]:
+                from ui.dialogs.dialogs import import_cover
+                self.ctl.db.update_game(gid, cover_path=import_cover(v["cover"], gid), cover_user=True)
+            self.open_details(gid)
+
+    def toast(self, text, kind="info"):
+        self.toasts.show(text, kind)
+        if not self.isVisible() and self.tray and self.ctl.settings.get("notify_session_end"):
+            self.tray.showMessage("TURBEX", text, self.app_icon, 4000)
+
+    # ---------------------------------------------------------------- updates
+    def _update_found(self, rel, manual):
+        """New version on GitHub: popup with what's new (or a tray notification while hidden)."""
+        if self.isVisible() and not self.isMinimized():
+            self.show_update_dialog()
+        elif self.tray:
+            self.tray.showMessage(tr("update_available", v=rel.version), tr("update_tray", v=rel.version),
+                                  self.app_icon, 10000)
+            self.toasts.show(tr("update_available", v=rel.version), "info")
+        else:
+            self.show_update_dialog()
+
+    def show_update_dialog(self):
+        rel = self.ctl.pending_release
+        if rel is None or self._update_dlg is not None:
+            return
+        from ui.dialogs.update_dialog import UpdateDialog
+        if not self.isVisible() or self.isMinimized():
+            self.showNormal()
+            self.activateWindow()
+        self._update_dlg = UpdateDialog(self.ctl, rel, self)
+        self._update_dlg.finished.connect(lambda *_: setattr(self, "_update_dlg", None))
+        self._update_dlg.open()
+
+    def _scan_state(self, on):
+        self.scan_btn.setEnabled(not on)
+        self.scan_label.setVisible(on)
+        self.scan_bar.setVisible(on)
+
+    def _scan_progress(self, name, i, total):
+        self.scan_bar.setMaximum(max(1, total))
+        self.scan_bar.setValue(i)
+        self.scan_label.setText(tr("scanning", name=name) if name else "")
+
+    def _window_action(self, act):
+        if act == "minimize":
+            self.showMinimized()
+        elif act == "tray" and self.tray:
+            self.hide()
+        elif act == "quit":       # installer is taking over (update)
+            self.quit_app()
+
+    # ------------------------------------------------------------------ tray
+    def _setup_tray(self):
+        self.tray = None
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            return
+        self.tray = QSystemTrayIcon(self.app_icon, self)
+        self.tray.setToolTip("TURBEX")
+        self.tray.activated.connect(lambda r: self.bring_to_front() if r in (
+            QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick) else None)
+        self.tray.messageClicked.connect(self.show_update_dialog)
+        self.ctl.update_found.connect(lambda *_: self._update_tray_menu())
+        self.tray_menu = QMenu()
+        self.tray.setContextMenu(self.tray_menu)
+        self._update_tray_menu()
+        self.ctl.library_changed.connect(self._update_tray_menu)
+        self.tray.show()
+
+    def _update_tray_menu(self):
+        if not self.tray:
+            return
+        m = self.tray_menu
+        m.clear()
+        m.addAction(tr("tray_open"), self.bring_to_front)
+        if self.ctl.pending_release:
+            m.addAction("⬆ " + tr("update_available", v=self.ctl.pending_release.version), self.show_update_dialog)
+        m.addSeparator()
+        recent = sorted([g for g in self.ctl.games if g.installed and g.last_played],
+                        key=lambda g: g.last_played, reverse=True)[:6]
+        if recent:
+            sec = m.addAction(tr("tray_recent"))
+            sec.setEnabled(False)
+            for g in recent:
+                prefix = "● " if self.ctl.is_running(g.id) else "▶ "
+                m.addAction(prefix + g.title, lambda gid=g.id: self.ctl.play(gid, None))
+            m.addSeparator()
+        m.addAction(tr("tray_quit"), self.quit_app)
+
+    def bring_to_front(self):
+        self.showNormal() if self.isMinimized() else self.show()
+        self.raise_()
+        self.activateWindow()
+
+    def quit_app(self):
+        self.really_quit = True
+        self.close()
+
+    def closeEvent(self, e):
+        if not self.really_quit and self.tray and self.ctl.settings.get("minimize_to_tray"):
+            e.ignore()
+            self.hide()
+            return
+        self.ctl.shutdown()
+        if self.tray:
+            self.tray.hide()
+        e.accept()
+        QApplication.instance().quit()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if self.palette_popup.isVisible():
+            self.palette_popup.open()
+        self.toasts.layout()
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        dark_titlebar(self, self.palette_.dark)

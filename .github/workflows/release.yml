@@ -1,0 +1,55 @@
+# Publishes a GitHub Release with Setup.exe + Setup.exe.sha256 when a tag like v1.2.0 is pushed.
+# TURBEX's built-in updater reads exactly these two assets from the latest release.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check tag matches app/version.py
+        shell: pwsh
+        run: |
+          $v = (python -c "import sys; sys.path.insert(0,'.'); from app.version import __version__; print(__version__)").Trim()
+          if ("v$v" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} does not match app/version.py ($v)" }
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt pyinstaller pytest
+
+      - name: Tests
+        run: python -m pytest tests -q
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build TURBEX.exe and Setup.exe
+        run: python packaging/build_release.py
+
+      # release-notes/<tag>.md is what TURBEX shows in its update popup ("What's new").
+      # Write both languages in it:  <!-- en --> ...  <!-- ar --> ...
+      - name: Release notes
+        shell: pwsh
+        run: |
+          $f = "release-notes/${{ github.ref_name }}.md"
+          if (-not (Test-Path $f)) { "Bug fixes and improvements." | Set-Content -Encoding utf8 $f }
+          "NOTES=$f" >> $env:GITHUB_ENV
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/Setup.exe
+            dist/Setup.exe.sha256
+          body_path: ${{ env.NOTES }}
