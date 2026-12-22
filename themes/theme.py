@@ -136,6 +136,7 @@ QPushButton#CatPill:checked {{ background: {acc_grad}; color: {on_acc}; }}
 #TweakCard:hover {{ border-color: {_mix(p.border, p.accent, 0.55)}; }}
 #TweakCard[applied="true"] {{ border-color: {_mix(p.border, '#22c55e', 0.45)}; }}
 #TweakTitle {{ font-size: 11.5pt; font-weight: 700; }}
+#TweakWarn {{ color: #f59e0b; font-size: 8.5pt; font-weight: 600; }}
 #TweakState {{ color: {p.muted}; font-size: 8.5pt; font-weight: 700; }}
 #TweakState[on="true"] {{ color: #22c55e; }}
 #Pill {{ border-radius: 9px; padding: 2px 10px; font-size: 8pt; font-weight: 700; }}

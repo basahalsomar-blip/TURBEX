@@ -1,0 +1,2472 @@
+{
+ "format": "tweaker-maker-tweaks",
+ "schema": 1,
+ "kind": "catalog",
+ "id": "builtin",
+ "name": "Tweaker Maker built-in catalog",
+ "version": "2026.12.22",
+ "author": "Tweaker Maker",
+ "tweaks": [
+  {
+   "id": "game_mode_on",
+   "category": "gaming",
+   "risk": "low",
+   "restart": "none",
+   "source": "aziz:w12",
+   "name": {
+    "ar": "تفعيل وضع الألعاب (Game Mode)",
+    "en": "Enable Game Mode"
+   },
+   "desc": {
+    "ar": "يجعل Windows يعطي الأولوية للعبة المفتوحة ويؤجل التحديثات والإشعارات أثناء اللعب.",
+    "en": "Windows prioritises the running game and defers updates/notifications while playing."
+   },
+   "why": {
+    "ar": "ميزة رسمية من Microsoft ومفعّلة افتراضياً في معظم الأجهزة؛ هذا التويك يضمن تفعيلها.",
+    "en": "Official Microsoft feature, on by default on most PCs; this makes sure it is on."
+   },
+   "impact": {
+    "ar": "استقرار أفضل في الأداء على الأجهزة المتوسطة؛ الفرق صغير على الأجهزة القوية.",
+    "en": "More consistent frame pacing on mid-range PCs; small difference on high-end PCs."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/GameBar",
+     "name": "AutoGameModeEnabled",
+     "vtype": "REG_DWORD",
+     "value": 1
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/GameBar",
+     "name": "AllowAutoGameMode",
+     "vtype": "REG_DWORD",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "game_dvr_off",
+   "category": "gaming",
+   "risk": "low",
+   "restart": "none",
+   "source": "aziz:d1",
+   "name": {
+    "ar": "إيقاف التسجيل الخلفي (Game DVR)",
+    "en": "Disable background recording (Game DVR)"
+   },
+   "desc": {
+    "ar": "يوقف تسجيل آخر دقائق اللعب في الخلفية والتقاط الفيديو عبر Xbox Game Bar.",
+    "en": "Stops Game Bar background clip recording and app capture."
+   },
+   "why": {
+    "ar": "التسجيل الخلفي يستهلك المعالج/كرت الشاشة والقرص باستمرار أثناء اللعب.",
+    "en": "Background recording continuously uses GPU encoder, CPU and disk while gaming."
+   },
+   "impact": {
+    "ar": "تقليل الحمل أثناء اللعب، خاصة على الأجهزة المتوسطة. لن تعمل ميزة 'سجّل ما حدث'.",
+    "en": "Less load while gaming, mostly on mid-range PCs. 'Record what happened' stops working."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "System/GameConfigStore",
+     "name": "GameDVR_Enabled",
+     "vtype": "REG_DWORD",
+     "value": 0
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/GameDVR",
+     "name": "AppCaptureEnabled",
+     "vtype": "REG_DWORD",
+     "value": 0
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/GameDVR",
+     "name": "HistoricalCaptureEnabled",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "gamebar_controller_off",
+   "category": "gaming",
+   "risk": "low",
+   "restart": "none",
+   "source": "aziz:d1",
+   "name": {
+    "ar": "زر Xbox في اليد لا يفتح Game Bar",
+    "en": "Xbox controller button doesn't open Game Bar"
+   },
+   "desc": {
+    "ar": "يمنع زر Xbox في يد التحكم من فتح Game Bar أثناء اللعب.",
+    "en": "Stops the controller's Xbox button from opening Game Bar."
+   },
+   "why": {
+    "ar": "فتح Game Bar بالخطأ يقطع اللعب، خاصة في الألعاب التي تستخدم هذا الزر.",
+    "en": "Accidentally opening Game Bar interrupts games that use that button."
+   },
+   "impact": {
+    "ar": "راحة استخدام فقط، بدون تأثير على الأداء. Game Bar يبقى متاحاً بـ Win+G.",
+    "en": "Comfort only, no performance effect. Game Bar still opens with Win+G."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/GameBar",
+     "name": "UseNexusForGameBarEnabled",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "fso_off",
+   "category": "gaming",
+   "risk": "low",
+   "restart": "logoff",
+   "source": "aziz:fullscreen",
+   "name": {
+    "ar": "إيقاف Fullscreen Optimizations لكل الألعاب",
+    "en": "Disable Fullscreen Optimizations globally"
+   },
+   "desc": {
+    "ar": "يجعل الألعاب التي تعمل بملء الشاشة تستخدم وضع Exclusive Fullscreen الحقيقي.",
+    "en": "Lets fullscreen games use true exclusive fullscreen."
+   },
+   "why": {
+    "ar": "بعض الألعاب القديمة (DX9/DX11) تعاني من تأخير أو تقطيع مع هذه الميزة.",
+    "en": "Some older DX9/DX11 games show input lag or stutter with FSO."
+   },
+   "impact": {
+    "ar": "قد يقلل التأخير في بعض الألعاب، وقد لا يفرق في الألعاب الحديثة. قد يبطئ التبديل Alt+Tab.",
+    "en": "May lower latency in some games; often no difference in modern ones. Alt+Tab may be slower."
+   },
+   "fix": {
+    "ar": "الملف الأصلي كان يضبط القيم على 0 وهي الوضع الافتراضي، فلم يكن يوقف الميزة فعلياً. تم استخدام القيم الصحيحة (2 و 1).",
+    "en": "The original set the values to 0 (the defaults), so FSO was never disabled. Correct values (2/1) are used."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "System/GameConfigStore",
+     "name": "GameDVR_FSEBehaviorMode",
+     "vtype": "REG_DWORD",
+     "value": 2
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "System/GameConfigStore",
+     "name": "GameDVR_FSEBehavior",
+     "vtype": "REG_DWORD",
+     "value": 2
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "System/GameConfigStore",
+     "name": "GameDVR_HonorUserFSEBehaviorMode",
+     "vtype": "REG_DWORD",
+     "value": 1
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "System/GameConfigStore",
+     "name": "GameDVR_DXGIHonorFSEWindowsCompatible",
+     "vtype": "REG_DWORD",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "mmcss_games",
+   "category": "gaming",
+   "risk": "low",
+   "restart": "reboot",
+   "source": "aziz:comprehensive",
+   "name": {
+    "ar": "رفع أولوية الألعاب في جدولة الوسائط (MMCSS)",
+    "en": "Raise game priority in MMCSS"
+   },
+   "desc": {
+    "ar": "يرفع أولوية مهام الألعاب في خدمة جدولة الوسائط المتعددة في Windows.",
+    "en": "Raises the priority of the 'Games' task in the Multimedia Class Scheduler."
+   },
+   "why": {
+    "ar": "الألعاب التي تسجل نفسها في MMCSS تحصل على أولوية معالج وقرص أعلى.",
+    "en": "Games registered with MMCSS get higher CPU and I/O priority."
+   },
+   "impact": {
+    "ar": "تأثير محدود يعتمد على اللعبة؛ لا يمكن ضمان زيادة في FPS.",
+    "en": "Limited, game-dependent effect; no guaranteed FPS gain."
+   },
+   "fix": {
+    "ar": "الملف الأصلي ضبط Priority=2 وهي القيمة الافتراضية (بلا أثر)، وأضاف قيماً مخترعة مثل 'Latency Sensitive'. تم ضبط Priority=6 فقط مع الإعدادات الموثّقة.",
+    "en": "The original set Priority=2 (the default, no effect) and invented values such as 'Latency Sensitive'. Only documented values are set now (Priority=6)."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SOFTWARE/Microsoft/Windows NT/CurrentVersion/Multimedia/SystemProfile/Tasks/Games",
+     "name": "Priority",
+     "vtype": "REG_DWORD",
+     "value": 6
+    },
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SOFTWARE/Microsoft/Windows NT/CurrentVersion/Multimedia/SystemProfile/Tasks/Games",
+     "name": "Scheduling Category",
+     "vtype": "REG_SZ",
+     "value": "High"
+    },
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SOFTWARE/Microsoft/Windows NT/CurrentVersion/Multimedia/SystemProfile/Tasks/Games",
+     "name": "SFIO Priority",
+     "vtype": "REG_SZ",
+     "value": "High"
+    },
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SOFTWARE/Microsoft/Windows NT/CurrentVersion/Multimedia/SystemProfile/Tasks/Games",
+     "name": "GPU Priority",
+     "vtype": "REG_DWORD",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "system_responsiveness",
+   "category": "gaming",
+   "risk": "low",
+   "restart": "reboot",
+   "source": "aziz:comprehensive",
+   "name": {
+    "ar": "تقليل حجز المعالج لمهام الخلفية (SystemResponsiveness)",
+    "en": "Lower background CPU reservation (SystemResponsiveness)"
+   },
+   "desc": {
+    "ar": "يقلل نسبة المعالج المحجوزة لمهام الخلفية أثناء تشغيل الوسائط والألعاب من 20% إلى 10%.",
+    "en": "Reduces the CPU share reserved for background tasks during multimedia/games from 20% to 10%."
+   },
+   "why": {
+    "ar": "إعداد موثّق في MMCSS؛ القيمة الافتراضية 20.",
+    "en": "Documented MMCSS setting; default is 20."
+   },
+   "impact": {
+    "ar": "تأثير صغير؛ مفيد أكثر للأجهزة ذات الأنوية القليلة.",
+    "en": "Small effect; more useful on CPUs with few cores."
+   },
+   "fix": {
+    "ar": "الملف الأصلي ضبطها على 0، لكن Windows يعتبر أي قيمة أقل من 10 = 20 (الافتراضي)، أي أن التويك لم يكن يعمل. القيمة الصحيحة 10.",
+    "en": "The original set 0, but Windows treats values below 10 as 20 (the default), so it never worked. Correct value is 10."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SOFTWARE/Microsoft/Windows NT/CurrentVersion/Multimedia/SystemProfile",
+     "name": "SystemResponsiveness",
+     "vtype": "REG_DWORD",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "win32_priority_separation",
+   "category": "gaming",
+   "risk": "low",
+   "restart": "none",
+   "source": "aziz:comprehensive",
+   "name": {
+    "ar": "أولوية أعلى للنافذة المفتوحة (Win32PrioritySeparation)",
+    "en": "Favour the foreground app (Win32PrioritySeparation)"
+   },
+   "desc": {
+    "ar": "يعطي البرنامج الذي تستخدمه حالياً فترات معالجة أقصر وأكثر تكراراً.",
+    "en": "Gives the foreground program shorter, more frequent CPU quanta."
+   },
+   "why": {
+    "ar": "القيمة 0x26 (38) معروفة لتحسين الاستجابة في الألعاب والتطبيقات التفاعلية.",
+    "en": "0x26 (38) is a well-known value for snappier interactive workloads."
+   },
+   "impact": {
+    "ar": "قد تشعر باستجابة أفضل؛ لا يوجد أثر مضمون على FPS.",
+    "en": "May feel more responsive; no guaranteed FPS effect."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SYSTEM/CurrentControlSet/Control/PriorityControl",
+     "name": "Win32PrioritySeparation",
+     "vtype": "REG_DWORD",
+     "value": 38
+    }
+   ]
+  },
+  {
+   "id": "hags_on",
+   "category": "gaming",
+   "risk": "low",
+   "restart": "reboot",
+   "source": "builtin",
+   "min_build": 19041,
+   "requires": [
+    "dedicated_gpu"
+   ],
+   "name": {
+    "ar": "تفعيل جدولة كرت الشاشة (HAGS)",
+    "en": "Enable Hardware-accelerated GPU scheduling"
+   },
+   "desc": {
+    "ar": "يجعل كرت الشاشة يدير ذاكرة العرض الخاصة به بدل المعالج.",
+    "en": "Lets the GPU manage its own video memory scheduling."
+   },
+   "why": {
+    "ar": "ميزة رسمية في إعدادات الرسوميات، ومطلوبة لـ DLSS Frame Generation في كروت NVIDIA.",
+    "en": "Official Graphics setting; required for NVIDIA DLSS Frame Generation."
+   },
+   "impact": {
+    "ar": "قد يقلل التأخير قليلاً. يتطلب كرتاً وتعريفاً يدعمانه (NVIDIA GTX 10 أو أحدث، AMD RX 5000 أو أحدث).",
+    "en": "May slightly lower latency. Needs a supporting GPU and driver (NVIDIA GTX 10+, AMD RX 5000+)."
+   },
+   "warning": {
+    "ar": "إذا لاحظت تقطيعاً بعد التفعيل، استرجع التويك.",
+    "en": "If you notice stutter after enabling, revert it."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SYSTEM/CurrentControlSet/Control/GraphicsDrivers",
+     "name": "HwSchMode",
+     "vtype": "REG_DWORD",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "mouse_accel_off",
+   "category": "gaming",
+   "risk": "low",
+   "restart": "logoff",
+   "source": "aziz:kbm1",
+   "name": {
+    "ar": "إيقاف تسارع الماوس (Enhance Pointer Precision)",
+    "en": "Disable mouse acceleration"
+   },
+   "desc": {
+    "ar": "يجعل حركة المؤشر مطابقة لحركة يدك بغض النظر عن السرعة.",
+    "en": "Pointer movement matches hand movement regardless of speed."
+   },
+   "why": {
+    "ar": "التسارع يجعل التصويب غير ثابت في ألعاب التصويب.",
+    "en": "Acceleration makes aiming inconsistent in shooters."
+   },
+   "impact": {
+    "ar": "ثبات أكبر في التصويب. قد تحتاج لتعديل حساسية الماوس.",
+    "en": "More consistent aim. You may need to adjust sensitivity."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Control Panel/Mouse",
+     "name": "MouseSpeed",
+     "vtype": "REG_SZ",
+     "value": "0"
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Control Panel/Mouse",
+     "name": "MouseThreshold1",
+     "vtype": "REG_SZ",
+     "value": "0"
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Control Panel/Mouse",
+     "name": "MouseThreshold2",
+     "vtype": "REG_SZ",
+     "value": "0"
+    }
+   ]
+  },
+  {
+   "id": "keyboard_repeat",
+   "category": "gaming",
+   "risk": "low",
+   "restart": "logoff",
+   "source": "aziz:kbm1",
+   "name": {
+    "ar": "أسرع تكرار للوحة المفاتيح",
+    "en": "Fastest keyboard repeat"
+   },
+   "desc": {
+    "ar": "أقل تأخير قبل تكرار الحرف وأعلى سرعة تكرار.",
+    "en": "Shortest repeat delay and fastest repeat rate."
+   },
+   "why": {
+    "ar": "استجابة أسرع عند الضغط المطوّل على المفاتيح.",
+    "en": "Faster response when holding keys."
+   },
+   "impact": {
+    "ar": "راحة في الكتابة والألعاب؛ قد تكون سريعة جداً لبعض المستخدمين.",
+    "en": "Comfort; may feel too fast for some users."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Control Panel/Keyboard",
+     "name": "KeyboardDelay",
+     "vtype": "REG_SZ",
+     "value": "0"
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Control Panel/Keyboard",
+     "name": "KeyboardSpeed",
+     "vtype": "REG_SZ",
+     "value": "31"
+    }
+   ]
+  },
+  {
+   "id": "accessibility_shortcuts_off",
+   "category": "gaming",
+   "risk": "low",
+   "restart": "logoff",
+   "source": "aziz:kbm1",
+   "name": {
+    "ar": "إيقاف اختصارات Sticky / Filter / Toggle Keys",
+    "en": "Disable Sticky / Filter / Toggle Keys shortcuts"
+   },
+   "desc": {
+    "ar": "يمنع ظهور نافذة Sticky Keys عند الضغط على Shift خمس مرات.",
+    "en": "Stops the Sticky Keys prompt after pressing Shift five times."
+   },
+   "why": {
+    "ar": "النافذة تظهر بالخطأ أثناء اللعب وتخرجك من اللعبة.",
+    "en": "The prompt pops up mid-game and minimises it."
+   },
+   "impact": {
+    "ar": "لا يؤثر على الأداء. الميزات نفسها تبقى متاحة من الإعدادات.",
+    "en": "No performance effect. The features stay available in Settings."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Control Panel/Accessibility/StickyKeys",
+     "name": "Flags",
+     "vtype": "REG_SZ",
+     "value": "506"
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Control Panel/Accessibility/ToggleKeys",
+     "name": "Flags",
+     "vtype": "REG_SZ",
+     "value": "58"
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Control Panel/Accessibility/Keyboard Response",
+     "name": "Flags",
+     "vtype": "REG_SZ",
+     "value": "122"
+    }
+   ]
+  },
+  {
+   "id": "xbox_services_off",
+   "category": "gaming",
+   "risk": "medium",
+   "restart": "reboot",
+   "source": "aziz:d3",
+   "name": {
+    "ar": "تعطيل خدمات Xbox Live",
+    "en": "Disable Xbox Live services"
+   },
+   "desc": {
+    "ar": "يعطّل خدمات تسجيل الدخول وحفظ الألعاب والشبكة الخاصة بـ Xbox.",
+    "en": "Disables Xbox sign-in, cloud saves and networking services."
+   },
+   "why": {
+    "ar": "لا حاجة لها إذا لم تستخدم Game Pass أو ألعاب Microsoft Store أو تطبيق Xbox.",
+    "en": "Not needed if you don't use Game Pass, Store games or the Xbox app."
+   },
+   "impact": {
+    "ar": "تقليل خدمات الخلفية. ألعاب Game Pass والحفظ السحابي لن تعمل حتى الاسترجاع.",
+    "en": "Fewer background services. Game Pass titles and cloud saves stop working until reverted."
+   },
+   "warning": {
+    "ar": "لا تفعّله إذا كنت تلعب من Game Pass أو Microsoft Store.",
+    "en": "Don't use this if you play Game Pass / Microsoft Store games."
+   },
+   "fix": {
+    "ar": "حُذفت خدمة xbgm لأنها غير موجودة في Windows 10/11، وحُذفت XboxGipSvc لأنها مطلوبة لعمل أيادي Xbox اللاسلكية.",
+    "en": "Removed xbgm (doesn't exist on Windows 10/11) and XboxGipSvc (needed for Xbox wireless controllers)."
+   },
+   "actions": [
+    {
+     "type": "service",
+     "name": "XblAuthManager",
+     "start": "disabled"
+    },
+    {
+     "type": "service",
+     "name": "XblGameSave",
+     "start": "disabled"
+    },
+    {
+     "type": "service",
+     "name": "XboxNetApiSvc",
+     "start": "disabled"
+    }
+   ]
+  },
+  {
+   "id": "menu_show_delay",
+   "category": "performance",
+   "risk": "low",
+   "restart": "logoff",
+   "source": "aziz:comprehensive",
+   "name": {
+    "ar": "قوائم أسرع (MenuShowDelay)",
+    "en": "Faster menus (MenuShowDelay)"
+   },
+   "desc": {
+    "ar": "يقلل التأخير قبل ظهور القوائم الفرعية من 400 إلى 100 مللي ثانية.",
+    "en": "Cuts submenu delay from 400 ms to 100 ms."
+   },
+   "why": {
+    "ar": "واجهة أسرع إحساساً بدون أي تكلفة.",
+    "en": "Snappier UI at no cost."
+   },
+   "impact": {
+    "ar": "تحسين في الإحساس بالسرعة فقط.",
+    "en": "Perceived speed only."
+   },
+   "fix": {
+    "ar": "الملف الأصلي استخدم 0 مما يجعل القوائم تفتح بمجرد مرور المؤشر بالخطأ؛ 100 أكثر توازناً.",
+    "en": "The original used 0, which opens menus on accidental hover; 100 is more balanced."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Control Panel/Desktop",
+     "name": "MenuShowDelay",
+     "vtype": "REG_SZ",
+     "value": "100"
+    }
+   ]
+  },
+  {
+   "id": "shutdown_timeouts",
+   "category": "performance",
+   "risk": "low",
+   "restart": "reboot",
+   "source": "aziz:comprehensive",
+   "name": {
+    "ar": "إيقاف تشغيل أسرع (مهلة إغلاق البرامج والخدمات)",
+    "en": "Faster shutdown (app/service kill timeouts)"
+   },
+   "desc": {
+    "ar": "يقلل مدة انتظار Windows للبرامج والخدمات المعلقة عند إيقاف التشغيل.",
+    "en": "Shortens how long Windows waits for hung apps/services at shutdown."
+   },
+   "why": {
+    "ar": "يقلل الانتظار الطويل عند إيقاف التشغيل أو إعادة التشغيل.",
+    "en": "Avoids long waits on shutdown/restart."
+   },
+   "impact": {
+    "ar": "إيقاف تشغيل أسرع عند وجود برامج معلقة.",
+    "en": "Quicker shutdown when apps hang."
+   },
+   "fix": {
+    "ar": "الملف الأصلي استخدم 1000ms وهي قصيرة جداً وقد تقطع الخدمات قبل حفظ بياناتها؛ تم استخدام 2000ms.",
+    "en": "The original used 1000 ms, short enough to kill services before they save data; 2000 ms is used."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SYSTEM/CurrentControlSet/Control",
+     "name": "WaitToKillServiceTimeout",
+     "vtype": "REG_SZ",
+     "value": "2000"
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Control Panel/Desktop",
+     "name": "WaitToKillAppTimeout",
+     "vtype": "REG_SZ",
+     "value": "2000"
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Control Panel/Desktop",
+     "name": "HungAppTimeout",
+     "vtype": "REG_SZ",
+     "value": "2000"
+    }
+   ]
+  },
+  {
+   "id": "auto_end_tasks",
+   "category": "performance",
+   "risk": "medium",
+   "restart": "logoff",
+   "source": "aziz:comprehensive",
+   "name": {
+    "ar": "إغلاق البرامج تلقائياً عند إيقاف التشغيل",
+    "en": "Auto-close apps at shutdown"
+   },
+   "desc": {
+    "ar": "لا ينتظر Windows موافقتك لإغلاق البرامج عند إيقاف التشغيل.",
+    "en": "Windows closes apps without asking at shutdown."
+   },
+   "why": {
+    "ar": "يمنع توقف إيقاف التشغيل عند شاشة 'هذا البرنامج يمنع إيقاف التشغيل'.",
+    "en": "Prevents shutdown getting stuck on 'This app is preventing shutdown'."
+   },
+   "impact": {
+    "ar": "إيقاف تشغيل بدون انتظار.",
+    "en": "Shutdown without waiting."
+   },
+   "warning": {
+    "ar": "قد تفقد أي عمل غير محفوظ في البرامج المفتوحة.",
+    "en": "You can lose unsaved work in open apps."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Control Panel/Desktop",
+     "name": "AutoEndTasks",
+     "vtype": "REG_SZ",
+     "value": "1"
+    }
+   ]
+  },
+  {
+   "id": "svchost_split",
+   "category": "performance",
+   "risk": "low",
+   "restart": "reboot",
+   "source": "aziz:RAM",
+   "name": {
+    "ar": "تجميع خدمات svchost حسب حجم الرام",
+    "en": "Group svchost services by RAM size"
+   },
+   "desc": {
+    "ar": "يضبط حد تقسيم svchost على حجم الرام الفعلي، فيقل عدد عمليات svchost.",
+    "en": "Sets the svchost split threshold to your actual RAM, reducing svchost process count."
+   },
+   "why": {
+    "ar": "Windows يفصل كل خدمة في عملية مستقلة على الأجهزة التي لديها أكثر من 3.5GB؛ التجميع يقلل العمليات.",
+    "en": "Windows isolates each service above 3.5 GB RAM; grouping reduces process count."
+   },
+   "impact": {
+    "ar": "عدد عمليات أقل في مدير المهام؛ أثر الأداء صغير. عزل الخدمات يقل قليلاً.",
+    "en": "Fewer processes in Task Manager; small performance effect, slightly less service isolation."
+   },
+   "fix": {
+    "ar": "في الملف الأصلي يختار المستخدم حجم الرام يدوياً؛ هنا يُقاس الحجم الفعلي تلقائياً.",
+    "en": "The original asked you to pick your RAM size; here it is measured automatically."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SYSTEM/CurrentControlSet/Control",
+     "name": "SvcHostSplitThresholdInKB",
+     "vtype": "REG_DWORD",
+     "value": "{ram_kb}"
+    }
+   ]
+  },
+  {
+   "id": "ntfs_last_access_off",
+   "category": "performance",
+   "risk": "low",
+   "restart": "reboot",
+   "source": "aziz:comprehensive",
+   "name": {
+    "ar": "إيقاف تسجيل آخر وصول للملفات (NTFS Last Access)",
+    "en": "Disable NTFS last-access timestamps"
+   },
+   "desc": {
+    "ar": "يمنع Windows من تحديث 'تاريخ آخر وصول' في كل مرة يُقرأ فيها ملف.",
+    "en": "Stops NTFS updating the last-access time on every file read."
+   },
+   "why": {
+    "ar": "يقلل عمليات الكتابة على القرص.",
+    "en": "Reduces disk writes."
+   },
+   "impact": {
+    "ar": "أثر بسيط؛ أوضح على أقراص HDD. برامج النسخ الاحتياطي التي تعتمد على تاريخ الوصول قد تتأثر.",
+    "en": "Small effect, more visible on HDDs. Backup tools relying on access time may be affected."
+   },
+   "actions": [
+    {
+     "type": "fsutil",
+     "setting": "disablelastaccess",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "background_apps_off",
+   "category": "performance",
+   "risk": "low",
+   "restart": "logoff",
+   "source": "aziz:w10",
+   "name": {
+    "ar": "إيقاف تطبيقات الخلفية (تطبيقات المتجر)",
+    "en": "Stop background apps (Store apps)"
+   },
+   "desc": {
+    "ar": "يمنع تطبيقات Microsoft Store من العمل في الخلفية.",
+    "en": "Prevents Microsoft Store apps from running in the background."
+   },
+   "why": {
+    "ar": "يقلل استهلاك الرام والمعالج والشبكة من تطبيقات لا تستخدمها.",
+    "en": "Saves RAM, CPU and network used by apps you are not using."
+   },
+   "impact": {
+    "ar": "قد تتأخر إشعارات بعض التطبيقات (مثل البريد والتقويم).",
+    "en": "Some app notifications (Mail, Calendar) may be delayed."
+   },
+   "fix": {
+    "ar": "الملف الأصلي كتب على مسار HKU\\!USER_SID! بمتغير غير معرّف فلم يُطبَّق أبداً، كما أنه عطّل خدمات bam/dam الأساسية. تم استخدام مسار المستخدم الصحيح بدون تعطيل أي خدمة.",
+    "en": "The original wrote to HKU\\!USER_SID! with an undefined variable (never applied) and disabled the bam/dam kernel services. The correct per-user path is used and no service is touched."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/BackgroundAccessApplications",
+     "name": "GlobalUserDisabled",
+     "vtype": "REG_DWORD",
+     "value": 1
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/Search",
+     "name": "BackgroundAppGlobalToggle",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "power_telemetry_off",
+   "category": "performance",
+   "risk": "low",
+   "restart": "reboot",
+   "source": "aziz:power2",
+   "name": {
+    "ar": "إيقاف تسجيل استهلاك الطاقة لكل تطبيق",
+    "en": "Disable per-app energy logging"
+   },
+   "desc": {
+    "ar": "يوقف جمع بيانات استهلاك الطاقة لكل تطبيق.",
+    "en": "Stops collecting per-application energy usage data."
+   },
+   "why": {
+    "ar": "عملية خلفية لا يحتاجها معظم مستخدمي أجهزة سطح المكتب.",
+    "en": "Background accounting most desktop users never look at."
+   },
+   "impact": {
+    "ar": "أثر صغير جداً. صفحة 'استخدام البطارية حسب التطبيق' في اللابتوب لن تعرض بيانات.",
+    "en": "Very small effect. 'Battery usage per app' on laptops will show no data."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SYSTEM/CurrentControlSet/Control/Power/EnergyEstimation/TaggedEnergy",
+     "name": "DisableTaggedEnergyLogging",
+     "vtype": "REG_DWORD",
+     "value": 1
+    },
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SYSTEM/CurrentControlSet/Control/Power/EnergyEstimation/TaggedEnergy",
+     "name": "TelemetryMaxApplication",
+     "vtype": "REG_DWORD",
+     "value": 0
+    },
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SYSTEM/CurrentControlSet/Control/Power/EnergyEstimation/TaggedEnergy",
+     "name": "TelemetryMaxTagPerApplication",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "performance_power_plan",
+   "category": "performance",
+   "risk": "medium",
+   "restart": "none",
+   "source": "aziz:power1",
+   "name": {
+    "ar": "خطة طاقة للأداء العالي (Ultimate Performance)",
+    "en": "High-performance power plan (Ultimate Performance)"
+   },
+   "desc": {
+    "ar": "ينشئ نسخة من خطة Ultimate Performance المدمجة في Windows باسم 'Tweaker Maker Performance' ويفعّلها.",
+    "en": "Creates a copy of Windows' built-in Ultimate Performance plan named 'Tweaker Maker Performance' and activates it."
+   },
+   "why": {
+    "ar": "يمنع المعالج من الدخول في حالات توفير الطاقة العميقة، فيقل التأخير عند ارتفاع الحمل.",
+    "en": "Keeps the CPU out of deep power-saving states, reducing ramp-up latency."
+   },
+   "impact": {
+    "ar": "استجابة أسرع مع استهلاك كهرباء وحرارة أعلى في الخمول. غير مناسب للابتوب على البطارية.",
+    "en": "Faster ramp-up with higher idle power and heat. Not for laptops on battery."
+   },
+   "fix": {
+    "ar": "الملف الأصلي كان ينزّل ملف .pow مجهول المصدر من Google Drive مع تعطيل التحقق من الشهادة. هنا تُستخدم الخطة الرسمية المدمجة، ولا تُعدَّل خطتك الحالية، والاسترجاع يعيدها ويحذف النسخة.",
+    "en": "The original downloaded an unknown .pow file from Google Drive with TLS checks disabled. The official built-in plan is used, your current plan is untouched, and revert restores it and deletes the copy."
+   },
+   "actions": [
+    {
+     "type": "powerplan"
+    }
+   ]
+  },
+  {
+   "id": "usb_selective_suspend_off",
+   "category": "performance",
+   "risk": "low",
+   "restart": "reboot",
+   "source": "aziz:usb",
+   "name": {
+    "ar": "إيقاف التعليق الانتقائي لـ USB",
+    "en": "Disable USB selective suspend"
+   },
+   "desc": {
+    "ar": "يمنع Windows من إيقاف منافذ USB مؤقتاً لتوفير الطاقة.",
+    "en": "Stops Windows from power-suspending idle USB devices."
+   },
+   "why": {
+    "ar": "يمنع انقطاع أو تأخر استجابة الماوس والكيبورد وأجهزة الصوت عبر USB.",
+    "en": "Prevents dropouts and wake-up lag of USB mice, keyboards and audio devices."
+   },
+   "impact": {
+    "ar": "استقرار أفضل لأجهزة USB؛ استهلاك طاقة أعلى قليلاً في اللابتوب.",
+    "en": "More stable USB devices; slightly higher power use on laptops."
+   },
+   "fix": {
+    "ar": "الجزء الذي يعتمد على wmic في الملف الأصلي لا يعمل في Windows 11 الحديث؛ تم الإبقاء على الإعداد العام الموثّق فقط.",
+    "en": "The wmic-based part of the original doesn't work on current Windows 11; only the documented global setting is kept."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SYSTEM/CurrentControlSet/Services/USB",
+     "name": "DisableSelectiveSuspend",
+     "vtype": "REG_DWORD",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "startup_delay_off",
+   "category": "performance",
+   "risk": "low",
+   "restart": "reboot",
+   "source": "builtin",
+   "name": {
+    "ar": "إلغاء تأخير برامج بدء التشغيل",
+    "en": "Remove startup apps delay"
+   },
+   "desc": {
+    "ar": "يلغي الانتظار الذي يضيفه Windows قبل تشغيل برامج بدء التشغيل.",
+    "en": "Removes the delay Windows adds before launching startup apps."
+   },
+   "why": {
+    "ar": "سطح المكتب يصبح جاهزاً مع برامجك بشكل أسرع.",
+    "en": "Your startup apps are ready sooner after sign-in."
+   },
+   "impact": {
+    "ar": "على الأجهزة الضعيفة قد يكون الإقلاع أثقل في أول دقيقة.",
+    "en": "On slow PCs the first minute after sign-in may feel heavier."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/Explorer/Serialize",
+     "name": "StartupDelayInMSec",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "dns_cloudflare",
+   "category": "network",
+   "risk": "low",
+   "restart": "none",
+   "source": "builtin",
+   "exclusive_group": "dns",
+   "name": {
+    "ar": "DNS: Cloudflare (1.1.1.1)",
+    "en": "DNS: Cloudflare (1.1.1.1)"
+   },
+   "desc": {
+    "ar": "يضبط DNS لمحوّلات الشبكة المتصلة على 1.1.1.1 و 1.0.0.1.",
+    "en": "Sets DNS on connected adapters to 1.1.1.1 and 1.0.0.1."
+   },
+   "why": {
+    "ar": "DNS مزود الإنترنت قد يكون بطيئاً أو غير مستقر.",
+    "en": "ISP DNS servers can be slow or unreliable."
+   },
+   "impact": {
+    "ar": "قد يسرّع فتح المواقع لأول مرة. لا يؤثر على البنق (Ping) في الألعاب.",
+    "en": "May speed up first page loads. Does not change in-game ping."
+   },
+   "actions": [
+    {
+     "type": "dns",
+     "servers": [
+      "1.1.1.1",
+      "1.0.0.1"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dns_google",
+   "category": "network",
+   "risk": "low",
+   "restart": "none",
+   "source": "builtin",
+   "exclusive_group": "dns",
+   "name": {
+    "ar": "DNS: Google (8.8.8.8)",
+    "en": "DNS: Google (8.8.8.8)"
+   },
+   "desc": {
+    "ar": "يضبط DNS لمحوّلات الشبكة المتصلة على 8.8.8.8 و 8.8.4.4.",
+    "en": "Sets DNS on connected adapters to 8.8.8.8 and 8.8.4.4."
+   },
+   "why": {
+    "ar": "بديل موثوق وسريع لـ DNS مزود الإنترنت.",
+    "en": "Reliable, fast alternative to ISP DNS."
+   },
+   "impact": {
+    "ar": "قد يسرّع فتح المواقع لأول مرة. لا يؤثر على البنق في الألعاب.",
+    "en": "May speed up first page loads. Does not change in-game ping."
+   },
+   "actions": [
+    {
+     "type": "dns",
+     "servers": [
+      "8.8.8.8",
+      "8.8.4.4"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dns_quad9",
+   "category": "network",
+   "risk": "low",
+   "restart": "none",
+   "source": "builtin",
+   "exclusive_group": "dns",
+   "name": {
+    "ar": "DNS: Quad9 (9.9.9.9) مع حظر المواقع الضارة",
+    "en": "DNS: Quad9 (9.9.9.9) with malware blocking"
+   },
+   "desc": {
+    "ar": "يضبط DNS على 9.9.9.9 و 149.112.112.112 الذي يحظر النطاقات الضارة المعروفة.",
+    "en": "Sets DNS to 9.9.9.9 / 149.112.112.112, which blocks known malicious domains."
+   },
+   "why": {
+    "ar": "طبقة حماية إضافية مجانية.",
+    "en": "Free extra layer of protection."
+   },
+   "impact": {
+    "ar": "حماية إضافية؛ السرعة قريبة من البقية.",
+    "en": "Extra protection; speed similar to others."
+   },
+   "actions": [
+    {
+     "type": "dns",
+     "servers": [
+      "9.9.9.9",
+      "149.112.112.112"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "network_throttling_off",
+   "category": "network",
+   "risk": "low",
+   "restart": "reboot",
+   "source": "builtin",
+   "name": {
+    "ar": "إيقاف تحديد سرعة الشبكة أثناء الوسائط (NetworkThrottlingIndex)",
+    "en": "Disable multimedia network throttling"
+   },
+   "desc": {
+    "ar": "يوقف تقليل Windows لمعالجة حزم الشبكة أثناء تشغيل الوسائط.",
+    "en": "Stops Windows limiting network packet processing while media plays."
+   },
+   "why": {
+    "ar": "إعداد موثّق في MMCSS؛ مفيد عند اللعب أو البث مع تشغيل الصوت.",
+    "en": "Documented MMCSS setting; useful when gaming/streaming with audio playing."
+   },
+   "impact": {
+    "ar": "قد يحسن الشبكة في حالات محددة؛ استهلاك معالج أعلى قليلاً.",
+    "en": "May help network throughput in specific cases; slightly more CPU use."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SOFTWARE/Microsoft/Windows NT/CurrentVersion/Multimedia/SystemProfile",
+     "name": "NetworkThrottlingIndex",
+     "vtype": "REG_DWORD",
+     "value": 4294967295
+    }
+   ]
+  },
+  {
+   "id": "delivery_optimization_off",
+   "category": "network",
+   "risk": "low",
+   "restart": "reboot",
+   "source": "aziz:d2",
+   "name": {
+    "ar": "التحديثات من Microsoft فقط (إيقاف المشاركة بين الأجهزة)",
+    "en": "Updates from Microsoft only (no peer sharing)"
+   },
+   "desc": {
+    "ar": "يمنع جهازك من رفع التحديثات لأجهزة أخرى أو تنزيلها منها.",
+    "en": "Stops your PC uploading updates to, or downloading from, other PCs."
+   },
+   "why": {
+    "ar": "يمنع استهلاك الرفع في الإنترنت في الخلفية.",
+    "en": "Prevents background upload bandwidth use."
+   },
+   "impact": {
+    "ar": "التحديثات تستمر بشكل طبيعي من خوادم Microsoft.",
+    "en": "Updates continue normally from Microsoft servers."
+   },
+   "fix": {
+    "ar": "الملف الأصلي كتب في مفتاح إعدادات داخلي محمي؛ تم استخدام مفتاح السياسة الرسمي.",
+    "en": "The original wrote to a protected internal settings key; the official policy key is used."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SOFTWARE/Policies/Microsoft/Windows/DeliveryOptimization",
+     "name": "DODownloadMode",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "telemetry_min",
+   "category": "privacy",
+   "risk": "low",
+   "restart": "reboot",
+   "source": "aziz:d2",
+   "name": {
+    "ar": "تقليل بيانات التشخيص لأقل مستوى مسموح",
+    "en": "Minimise diagnostic data"
+   },
+   "desc": {
+    "ar": "يضبط سياسة بيانات التشخيص على أقل مستوى يقبله إصدار Windows لديك.",
+    "en": "Sets the diagnostic-data policy to the lowest level your edition accepts."
+   },
+   "why": {
+    "ar": "يقلل البيانات المرسلة إلى Microsoft.",
+    "en": "Reduces data sent to Microsoft."
+   },
+   "impact": {
+    "ar": "لا يؤثر على الأداء بشكل ملحوظ. لا يوقف Windows Update.",
+    "en": "No noticeable performance effect. Does not affect Windows Update."
+   },
+   "fix": {
+    "ar": "الملف الأصلي ضبط القيمة 0، لكنها لا تعمل إلا في Enterprise/Education؛ في Home/Pro يعاملها Windows كـ 1. يتم الآن اختيار القيمة الصحيحة حسب إصدارك.",
+    "en": "The original set 0, which only works on Enterprise/Education; Home/Pro treat it as 1. The correct value for your edition is chosen."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SOFTWARE/Policies/Microsoft/Windows/DataCollection",
+     "name": "AllowTelemetry",
+     "vtype": "REG_DWORD",
+     "value": "{telemetry_min}"
+    },
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SOFTWARE/Policies/Microsoft/Windows/DataCollection",
+     "name": "DoNotShowFeedbackNotifications",
+     "vtype": "REG_DWORD",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "diagtrack_off",
+   "category": "privacy",
+   "risk": "low",
+   "restart": "reboot",
+   "source": "aziz:w9",
+   "name": {
+    "ar": "تعطيل خدمة تتبع التشخيص (DiagTrack)",
+    "en": "Disable Connected User Experiences & Telemetry"
+   },
+   "desc": {
+    "ar": "يعطّل خدمتي DiagTrack و dmwappushservice المسؤولتين عن إرسال بيانات التشخيص.",
+    "en": "Disables DiagTrack and dmwappushservice, which upload diagnostic data."
+   },
+   "why": {
+    "ar": "خدمات تعمل دائماً في الخلفية لإرسال البيانات.",
+    "en": "Always-running services that upload telemetry."
+   },
+   "impact": {
+    "ar": "خدمات خلفية أقل. أداة 'عارض بيانات التشخيص' لن تعرض بيانات جديدة.",
+    "en": "Fewer background services. Diagnostic Data Viewer will show no new data."
+   },
+   "actions": [
+    {
+     "type": "service",
+     "name": "DiagTrack",
+     "start": "disabled"
+    },
+    {
+     "type": "service",
+     "name": "dmwappushservice",
+     "start": "disabled"
+    }
+   ]
+  },
+  {
+   "id": "advertising_id_off",
+   "category": "privacy",
+   "risk": "low",
+   "restart": "none",
+   "source": "aziz:w16",
+   "name": {
+    "ar": "إيقاف معرّف الإعلانات",
+    "en": "Disable advertising ID"
+   },
+   "desc": {
+    "ar": "يمنع التطبيقات من استخدام معرّف إعلاني لتتبعك.",
+    "en": "Stops apps using an advertising ID to track you."
+   },
+   "why": {
+    "ar": "إعداد خصوصية رسمي في Windows.",
+    "en": "Official Windows privacy setting."
+   },
+   "impact": {
+    "ar": "إعلانات أقل تخصيصاً فقط.",
+    "en": "Less personalised ads only."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/AdvertisingInfo",
+     "name": "Enabled",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "activity_history_off",
+   "category": "privacy",
+   "risk": "low",
+   "restart": "reboot",
+   "source": "aziz:w16",
+   "name": {
+    "ar": "إيقاف سجل النشاط (Activity History)",
+    "en": "Disable activity history"
+   },
+   "desc": {
+    "ar": "يمنع Windows من جمع ورفع سجل التطبيقات والملفات التي فتحتها.",
+    "en": "Stops Windows collecting and uploading the apps and files you used."
+   },
+   "why": {
+    "ar": "خصوصية؛ الميزة نادراً ما تُستخدم.",
+    "en": "Privacy; the feature is rarely used."
+   },
+   "impact": {
+    "ar": "لا تأثير على الأداء.",
+    "en": "No performance effect."
+   },
+   "fix": {
+    "ar": "الملف الأصلي كتب 'EnablingActivityFeed' وهو اسم غير موجود فلم يكن يعمل؛ الاسم الصحيح EnableActivityFeed.",
+    "en": "The original wrote 'EnablingActivityFeed', which doesn't exist; the correct name is EnableActivityFeed."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SOFTWARE/Policies/Microsoft/Windows/System",
+     "name": "EnableActivityFeed",
+     "vtype": "REG_DWORD",
+     "value": 0
+    },
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SOFTWARE/Policies/Microsoft/Windows/System",
+     "name": "PublishUserActivities",
+     "vtype": "REG_DWORD",
+     "value": 0
+    },
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SOFTWARE/Policies/Microsoft/Windows/System",
+     "name": "UploadUserActivities",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "tailored_experiences_off",
+   "category": "privacy",
+   "risk": "low",
+   "restart": "none",
+   "source": "aziz:w14",
+   "name": {
+    "ar": "إيقاف التجارب المخصصة",
+    "en": "Disable tailored experiences"
+   },
+   "desc": {
+    "ar": "يمنع Microsoft من استخدام بيانات التشخيص لعرض نصائح وعروض مخصصة لك.",
+    "en": "Stops Microsoft using diagnostic data for personalised tips and offers."
+   },
+   "why": {
+    "ar": "إعداد خصوصية رسمي.",
+    "en": "Official privacy setting."
+   },
+   "impact": {
+    "ar": "لا تأثير على الأداء.",
+    "en": "No performance effect."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/Privacy",
+     "name": "TailoredExperiencesWithDiagnosticDataEnabled",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "inking_typing_off",
+   "category": "privacy",
+   "risk": "low",
+   "restart": "logoff",
+   "source": "aziz:w4",
+   "name": {
+    "ar": "إيقاف جمع بيانات الكتابة والحبر",
+    "en": "Disable inking & typing data collection"
+   },
+   "desc": {
+    "ar": "يمنع جمع ما تكتبه وتخطّه لبناء قاموس شخصي.",
+    "en": "Stops collecting typed and handwritten text for a personal dictionary."
+   },
+   "why": {
+    "ar": "خصوصية.",
+    "en": "Privacy."
+   },
+   "impact": {
+    "ar": "اقتراحات الكتابة قد تصبح أقل دقة.",
+    "en": "Typing suggestions may be less accurate."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/InputPersonalization",
+     "name": "RestrictImplicitInkCollection",
+     "vtype": "REG_DWORD",
+     "value": 1
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/InputPersonalization",
+     "name": "RestrictImplicitTextCollection",
+     "vtype": "REG_DWORD",
+     "value": 1
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/InputPersonalization/TrainedDataStore",
+     "name": "HarvestContacts",
+     "vtype": "REG_DWORD",
+     "value": 0
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Personalization/Settings",
+     "name": "AcceptedPrivacyPolicy",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "bing_search_off",
+   "category": "privacy",
+   "risk": "low",
+   "restart": "explorer",
+   "source": "aziz:w4",
+   "name": {
+    "ar": "إيقاف نتائج Bing في بحث قائمة Start",
+    "en": "Disable Bing results in Start search"
+   },
+   "desc": {
+    "ar": "البحث في Start يعرض ملفاتك وبرامجك فقط بدون نتائج من الإنترنت.",
+    "en": "Start search shows only your files and apps, no web results."
+   },
+   "why": {
+    "ar": "بحث أسرع وأنظف ولا يرسل ما تكتبه إلى Bing.",
+    "en": "Faster, cleaner search that doesn't send keystrokes to Bing."
+   },
+   "impact": {
+    "ar": "بحث محلي أسرع.",
+    "en": "Faster local search."
+   },
+   "fix": {
+    "ar": "أُضيفت سياسة DisableSearchBoxSuggestions لأن BingSearchEnabled وحدها لا تكفي في Windows 11.",
+    "en": "Added DisableSearchBoxSuggestions, since BingSearchEnabled alone is not enough on Windows 11."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/Search",
+     "name": "BingSearchEnabled",
+     "vtype": "REG_DWORD",
+     "value": 0
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Policies/Microsoft/Windows/Explorer",
+     "name": "DisableSearchBoxSuggestions",
+     "vtype": "REG_DWORD",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "experimentation_off",
+   "category": "privacy",
+   "risk": "low",
+   "restart": "reboot",
+   "source": "aziz:w11",
+   "name": {
+    "ar": "إيقاف تجارب Microsoft على الجهاز",
+    "en": "Disable Microsoft experiments"
+   },
+   "desc": {
+    "ar": "يمنع Microsoft من تجربة ميزات وإعدادات على جهازك.",
+    "en": "Stops Microsoft trialling features and settings on your PC."
+   },
+   "why": {
+    "ar": "سلوك نظام أكثر ثباتاً وتوقعاً.",
+    "en": "More predictable system behaviour."
+   },
+   "impact": {
+    "ar": "لا تأثير على الأداء.",
+    "en": "No performance effect."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SOFTWARE/Microsoft/PolicyManager/current/device/System",
+     "name": "AllowExperimentation",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "feedback_off",
+   "category": "privacy",
+   "risk": "low",
+   "restart": "none",
+   "source": "aziz:d2",
+   "name": {
+    "ar": "إيقاف طلبات التقييم والملاحظات",
+    "en": "Stop feedback requests"
+   },
+   "desc": {
+    "ar": "يمنع Windows من سؤالك عن رأيك في الميزات.",
+    "en": "Stops Windows asking for feedback."
+   },
+   "why": {
+    "ar": "إشعارات مزعجة أقل.",
+    "en": "Fewer annoying prompts."
+   },
+   "impact": {
+    "ar": "لا تأثير على الأداء.",
+    "en": "No performance effect."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Siuf/Rules",
+     "name": "NumberOfSIUFInPeriod",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "ceip_tasks_off",
+   "category": "privacy",
+   "risk": "low",
+   "restart": "none",
+   "source": "aziz:d10",
+   "name": {
+    "ar": "تعطيل مهام جمع البيانات المجدولة (CEIP)",
+    "en": "Disable data-collection scheduled tasks (CEIP)"
+   },
+   "desc": {
+    "ar": "يعطّل المهام المجدولة لبرنامج تحسين تجربة العملاء وتقييم التوافق وجمع بيانات الأقراص.",
+    "en": "Disables CEIP, compatibility appraiser and disk-diagnostic data-collection tasks."
+   },
+   "why": {
+    "ar": "مهام تعمل في الخلفية بشكل دوري وترسل بيانات.",
+    "en": "Periodic background tasks that upload data."
+   },
+   "impact": {
+    "ar": "نشاط خلفي أقل. أداة الترقية قد تعيد تشغيل فحص التوافق عند الحاجة.",
+    "en": "Less background activity. Upgrade tools may re-run compatibility checks when needed."
+   },
+   "fix": {
+    "ar": "الملف الأصلي كان يعطّل أيضاً مزامنة الوقت وتحديث التطبيقات و SmartScreen والصيانة؛ هذه حُذفت لأنها تضر بالأمان. المهام غير الموجودة في جهازك تُتجاهل.",
+    "en": "The original also disabled time sync, app updates, SmartScreen and maintenance tasks; those were removed as they harm security. Tasks missing on your PC are ignored."
+   },
+   "actions": [
+    {
+     "type": "tasks",
+     "paths": [
+      "/Microsoft/Windows/Customer Experience Improvement Program/Consolidator",
+      "/Microsoft/Windows/Customer Experience Improvement Program/UsbCeip",
+      "/Microsoft/Windows/Customer Experience Improvement Program/KernelCeipTask",
+      "/Microsoft/Windows/Application Experience/Microsoft Compatibility Appraiser",
+      "/Microsoft/Windows/Application Experience/ProgramDataUpdater",
+      "/Microsoft/Windows/DiskDiagnostic/Microsoft-Windows-DiskDiagnosticDataCollector",
+      "/Microsoft/Windows/Feedback/Siuf/DmClient",
+      "/Microsoft/Windows/Feedback/Siuf/DmClientOnScenarioDownload"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "error_reporting_off",
+   "category": "privacy",
+   "risk": "low",
+   "restart": "none",
+   "source": "aziz:w7",
+   "name": {
+    "ar": "إيقاف إرسال تقارير الأخطاء",
+    "en": "Disable Windows Error Reporting"
+   },
+   "desc": {
+    "ar": "يمنع إرسال تقارير أعطال البرامج إلى Microsoft.",
+    "en": "Stops sending crash reports to Microsoft."
+   },
+   "why": {
+    "ar": "خصوصية وتقليل نشاط القرص بعد الأعطال.",
+    "en": "Privacy and less disk activity after crashes."
+   },
+   "impact": {
+    "ar": "لن تتلقى حلولاً تلقائية لبعض الأعطال.",
+    "en": "You won't get automatic solutions for some crashes."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SOFTWARE/Microsoft/Windows/Windows Error Reporting",
+     "name": "Disabled",
+     "vtype": "REG_DWORD",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "shared_experiences_off",
+   "category": "privacy",
+   "risk": "low",
+   "restart": "none",
+   "source": "aziz:w19",
+   "name": {
+    "ar": "إيقاف التجارب المشتركة والمشاركة القريبة",
+    "en": "Disable shared experiences & Nearby sharing"
+   },
+   "desc": {
+    "ar": "يوقف متابعة المهام بين الأجهزة والمشاركة القريبة.",
+    "en": "Turns off cross-device continuation and Nearby sharing."
+   },
+   "why": {
+    "ar": "خصوصية؛ أغلب المستخدمين لا يستخدمونها.",
+    "en": "Privacy; most users don't use it."
+   },
+   "impact": {
+    "ar": "لن تعمل 'المشاركة القريبة' حتى الاسترجاع.",
+    "en": "Nearby sharing won't work until reverted."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/CDP",
+     "name": "CdpSessionUserAuthzPolicy",
+     "vtype": "REG_DWORD",
+     "value": 0
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/CDP",
+     "name": "NearShareChannelUserAuthzPolicy",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "office_telemetry_off",
+   "category": "privacy",
+   "risk": "low",
+   "restart": "none",
+   "source": "aziz:d5",
+   "requires": [
+    "office16"
+   ],
+   "name": {
+    "ar": "تقليل بيانات Microsoft Office",
+    "en": "Reduce Microsoft Office telemetry"
+   },
+   "desc": {
+    "ar": "يقلل البيانات التي يرسلها Office ويوقف طلبات الملاحظات.",
+    "en": "Reduces data Office sends and stops feedback prompts."
+   },
+   "why": {
+    "ar": "خصوصية.",
+    "en": "Privacy."
+   },
+   "impact": {
+    "ar": "لا تأثير على عمل Office.",
+    "en": "Office keeps working normally."
+   },
+   "fix": {
+    "ar": "يُطبَّق فقط إذا كان Office مثبتاً، بدل إنشاء مفاتيح Office في أجهزة لا تحتويه.",
+    "en": "Only applied when Office is installed, instead of creating Office keys everywhere."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Office/Common/ClientTelemetry",
+     "name": "DisableTelemetry",
+     "vtype": "REG_DWORD",
+     "value": 1
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Office/Common/ClientTelemetry",
+     "name": "SendTelemetry",
+     "vtype": "REG_DWORD",
+     "value": 3
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Office/16.0/Common/Feedback",
+     "name": "Enabled",
+     "vtype": "REG_DWORD",
+     "value": 0
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Office/16.0/Common",
+     "name": "qmEnable",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "location_off",
+   "category": "privacy",
+   "risk": "medium",
+   "restart": "none",
+   "source": "aziz:d2",
+   "name": {
+    "ar": "إيقاف خدمة الموقع",
+    "en": "Turn off location access"
+   },
+   "desc": {
+    "ar": "يمنع التطبيقات و Windows من الوصول إلى موقعك (نفس مفتاح الإعدادات).",
+    "en": "Blocks apps and Windows from accessing your location (same switch as Settings)."
+   },
+   "why": {
+    "ar": "خصوصية.",
+    "en": "Privacy."
+   },
+   "impact": {
+    "ar": "الطقس والخرائط و'العثور على جهازي' والمنطقة الزمنية التلقائية لن تعمل بدقة.",
+    "en": "Weather, Maps, Find my device and automatic time zone lose accuracy."
+   },
+   "fix": {
+    "ar": "الملف الأصلي عطّل الموقع والحساسات بسياسة قسرية؛ هنا يُستخدم مفتاح الإعدادات العادي فيبقى قابلاً للتغيير من Windows.",
+    "en": "The original forced a policy that also disabled sensors; here the normal Settings switch is used, so it stays changeable in Windows."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SOFTWARE/Microsoft/Windows/CurrentVersion/CapabilityAccessManager/ConsentStore/location",
+     "name": "Value",
+     "vtype": "REG_SZ",
+     "value": "Deny"
+    }
+   ]
+  },
+  {
+   "id": "telemetry_autologgers_off",
+   "category": "privacy",
+   "risk": "low",
+   "restart": "reboot",
+   "source": "aziz:d9",
+   "name": {
+    "ar": "إيقاف سجلات تتبع البيانات (Autologgers)",
+    "en": "Disable telemetry autologgers"
+   },
+   "desc": {
+    "ar": "يوقف جلسات تسجيل بيانات التشخيص التي تبدأ مع الإقلاع.",
+    "en": "Stops diagnostic-data trace sessions that start at boot."
+   },
+   "why": {
+    "ar": "تقليل الكتابة على القرص في الخلفية.",
+    "en": "Less background disk writing."
+   },
+   "impact": {
+    "ar": "أثر صغير.",
+    "en": "Small effect."
+   },
+   "fix": {
+    "ar": "الملف الأصلي أوقف 37 سجلاً منها سجلات Defender و TPM وسجلات الشبكة المهمة للتشخيص؛ تم الإبقاء على سجلات بيانات التتبع فقط.",
+    "en": "The original stopped 37 loggers including Defender, TPM and network diagnostics; only telemetry loggers are kept."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SYSTEM/CurrentControlSet/Control/WMI/Autologger/AutoLogger-Diagtrack-Listener",
+     "name": "Start",
+     "vtype": "REG_DWORD",
+     "value": 0,
+     "only_if_key_exists": true
+    },
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SYSTEM/CurrentControlSet/Control/WMI/Autologger/Diagtrack-Listener",
+     "name": "Start",
+     "vtype": "REG_DWORD",
+     "value": 0,
+     "only_if_key_exists": true
+    },
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SYSTEM/CurrentControlSet/Control/WMI/Autologger/SQMLogger",
+     "name": "Start",
+     "vtype": "REG_DWORD",
+     "value": 0,
+     "only_if_key_exists": true
+    }
+   ]
+  },
+  {
+   "id": "suggested_apps_off",
+   "category": "windows",
+   "risk": "low",
+   "restart": "explorer",
+   "source": "aziz:w18",
+   "name": {
+    "ar": "إيقاف تثبيت التطبيقات المقترحة والإعلانات",
+    "en": "Stop suggested app installs and ads"
+   },
+   "desc": {
+    "ar": "يمنع Windows من تثبيت تطبيقات مقترحة تلقائياً وعرض إعلانات ونصائح في Start والإعدادات.",
+    "en": "Stops automatic installs of suggested apps and ads/tips in Start and Settings."
+   },
+   "why": {
+    "ar": "تجنب تطبيقات لم تطلبها.",
+    "en": "Avoid apps you didn't ask for."
+   },
+   "impact": {
+    "ar": "قائمة Start أنظف وتثبيت أقل في الخلفية.",
+    "en": "Cleaner Start menu and fewer background installs."
+   },
+   "fix": {
+    "ar": "الملف الأصلي استخدم قيمة 'SubscribedContentEnabled' غير الموجودة وفيه خطأ في علامات التنصيص يجعل أحد الأوامر يفشل؛ تم استخدام القيم الصحيحة.",
+    "en": "The original used a non-existent 'SubscribedContentEnabled' value and had a quoting bug; correct values are used."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/ContentDeliveryManager",
+     "name": "SilentInstalledAppsEnabled",
+     "vtype": "REG_DWORD",
+     "value": 0
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/ContentDeliveryManager",
+     "name": "PreInstalledAppsEnabled",
+     "vtype": "REG_DWORD",
+     "value": 0
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/ContentDeliveryManager",
+     "name": "OemPreInstalledAppsEnabled",
+     "vtype": "REG_DWORD",
+     "value": 0
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/ContentDeliveryManager",
+     "name": "SystemPaneSuggestionsEnabled",
+     "vtype": "REG_DWORD",
+     "value": 0
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/ContentDeliveryManager",
+     "name": "SoftLandingEnabled",
+     "vtype": "REG_DWORD",
+     "value": 0
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/ContentDeliveryManager",
+     "name": "SubscribedContent-338388Enabled",
+     "vtype": "REG_DWORD",
+     "value": 0
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/ContentDeliveryManager",
+     "name": "SubscribedContent-338389Enabled",
+     "vtype": "REG_DWORD",
+     "value": 0
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/ContentDeliveryManager",
+     "name": "SubscribedContent-353694Enabled",
+     "vtype": "REG_DWORD",
+     "value": 0
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/ContentDeliveryManager",
+     "name": "SubscribedContent-353696Enabled",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "show_file_extensions",
+   "category": "windows",
+   "risk": "low",
+   "restart": "explorer",
+   "source": "builtin",
+   "name": {
+    "ar": "إظهار امتدادات الملفات",
+    "en": "Show file extensions"
+   },
+   "desc": {
+    "ar": "يعرض امتداد كل ملف مثل .exe و .pdf في مستكشف الملفات.",
+    "en": "Shows extensions such as .exe and .pdf in File Explorer."
+   },
+   "why": {
+    "ar": "يحميك من ملفات ضارة متنكرة مثل 'صورة.jpg.exe'.",
+    "en": "Protects you from disguised files like 'photo.jpg.exe'."
+   },
+   "impact": {
+    "ar": "أمان ووضوح أكبر.",
+    "en": "Better safety and clarity."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/Explorer/Advanced",
+     "name": "HideFileExt",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "show_hidden_files",
+   "category": "windows",
+   "risk": "low",
+   "restart": "explorer",
+   "source": "builtin",
+   "name": {
+    "ar": "إظهار الملفات المخفية",
+    "en": "Show hidden files"
+   },
+   "desc": {
+    "ar": "يعرض الملفات والمجلدات المخفية (ملفات النظام المحمية تبقى مخفية).",
+    "en": "Shows hidden files and folders (protected system files stay hidden)."
+   },
+   "why": {
+    "ar": "مفيد لإدارة الملفات والوصول إلى AppData.",
+    "en": "Useful for file management and reaching AppData."
+   },
+   "impact": {
+    "ar": "عناصر إضافية بلون باهت في المستكشف.",
+    "en": "Extra faded items in Explorer."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/Explorer/Advanced",
+     "name": "Hidden",
+     "vtype": "REG_DWORD",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "explorer_this_pc",
+   "category": "windows",
+   "risk": "low",
+   "restart": "explorer",
+   "source": "builtin",
+   "name": {
+    "ar": "فتح المستكشف على 'هذا الكمبيوتر'",
+    "en": "Open File Explorer to 'This PC'"
+   },
+   "desc": {
+    "ar": "يفتح مستكشف الملفات على الأقراص بدل الصفحة الرئيسية.",
+    "en": "Opens File Explorer on your drives instead of Home."
+   },
+   "why": {
+    "ar": "وصول أسرع للأقراص.",
+    "en": "Faster access to drives."
+   },
+   "impact": {
+    "ar": "تغيير في السلوك فقط.",
+    "en": "Behaviour change only."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/Explorer/Advanced",
+     "name": "LaunchTo",
+     "vtype": "REG_DWORD",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "aero_shake_off",
+   "category": "windows",
+   "risk": "low",
+   "restart": "explorer",
+   "source": "aziz:w15",
+   "name": {
+    "ar": "إيقاف تصغير النوافذ بالهز (Aero Shake)",
+    "en": "Disable Aero Shake"
+   },
+   "desc": {
+    "ar": "هز نافذة لن يصغّر باقي النوافذ.",
+    "en": "Shaking a window no longer minimises the others."
+   },
+   "why": {
+    "ar": "يمنع تصغير النوافذ بالخطأ.",
+    "en": "Prevents accidental minimising."
+   },
+   "impact": {
+    "ar": "تغيير في السلوك فقط.",
+    "en": "Behaviour change only."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/Explorer/Advanced",
+     "name": "DisallowShaking",
+     "vtype": "REG_DWORD",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "sync_provider_ads_off",
+   "category": "windows",
+   "risk": "low",
+   "restart": "explorer",
+   "source": "aziz:w15",
+   "name": {
+    "ar": "إيقاف إعلانات OneDrive في المستكشف",
+    "en": "Disable OneDrive/sync ads in Explorer"
+   },
+   "desc": {
+    "ar": "يخفي إشعارات مزوّد المزامنة (إعلانات OneDrive و Microsoft 365) داخل المستكشف.",
+    "en": "Hides sync-provider notifications (OneDrive / Microsoft 365 promos) in Explorer."
+   },
+   "why": {
+    "ar": "مستكشف أنظف.",
+    "en": "Cleaner Explorer."
+   },
+   "impact": {
+    "ar": "لا تأثير على الأداء.",
+    "en": "No performance effect."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/Explorer/Advanced",
+     "name": "ShowSyncProviderNotifications",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "classic_context_menu",
+   "category": "windows",
+   "risk": "low",
+   "restart": "explorer",
+   "source": "builtin",
+   "requires": [
+    "win11"
+   ],
+   "name": {
+    "ar": "قائمة الزر الأيمن الكلاسيكية",
+    "en": "Classic right-click menu"
+   },
+   "desc": {
+    "ar": "يعرض قائمة الزر الأيمن الكاملة مباشرة بدون 'عرض خيارات إضافية'.",
+    "en": "Shows the full right-click menu directly, without 'Show more options'."
+   },
+   "why": {
+    "ar": "وصول أسرع لخيارات البرامج مثل WinRAR و 7-Zip.",
+    "en": "Quicker access to app entries such as WinRAR and 7-Zip."
+   },
+   "impact": {
+    "ar": "تغيير في الشكل فقط.",
+    "en": "Appearance change only."
+   },
+   "actions": [
+    {
+     "type": "reg_key",
+     "hive": "HKCU",
+     "key": "Software/Classes/CLSID/{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}/InprocServer32",
+     "cleanup_key": "Software/Classes/CLSID/{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}",
+     "default": ""
+    }
+   ]
+  },
+  {
+   "id": "taskbar_align_left",
+   "category": "windows",
+   "risk": "low",
+   "restart": "none",
+   "source": "builtin",
+   "requires": [
+    "win11"
+   ],
+   "name": {
+    "ar": "محاذاة شريط المهام لليسار",
+    "en": "Align taskbar to the left"
+   },
+   "desc": {
+    "ar": "ينقل زر Start والأيقونات إلى طرف الشريط كما في Windows 10.",
+    "en": "Moves Start and icons to the edge, like Windows 10."
+   },
+   "why": {
+    "ar": "تفضيل شخصي.",
+    "en": "Personal preference."
+   },
+   "impact": {
+    "ar": "تغيير في الشكل فقط.",
+    "en": "Appearance change only."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/Explorer/Advanced",
+     "name": "TaskbarAl",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "widgets_off",
+   "category": "windows",
+   "risk": "low",
+   "restart": "explorer",
+   "source": "aziz:w16",
+   "requires": [
+    "win11"
+   ],
+   "name": {
+    "ar": "إيقاف Widgets (الأخبار والطقس)",
+    "en": "Disable Widgets (news & weather)"
+   },
+   "desc": {
+    "ar": "يوقف لوحة Widgets وخدمة الأخبار في شريط المهام.",
+    "en": "Turns off the Widgets board and news feed in the taskbar."
+   },
+   "why": {
+    "ar": "تقليل استهلاك الرام والشبكة في الخلفية.",
+    "en": "Less background RAM and network use."
+   },
+   "impact": {
+    "ar": "رام أقل في الخلفية؛ تختفي أيقونة الطقس.",
+    "en": "Less background RAM; the weather icon disappears."
+   },
+   "fix": {
+    "ar": "الملف الأصلي كتب AllowNewsAndInterests في مسار خاطئ (Policies\\Microsoft مباشرة) فلم يكن يعمل؛ المسار الصحيح Policies\\Microsoft\\Dsh.",
+    "en": "The original wrote AllowNewsAndInterests to the wrong path (directly under Policies\\Microsoft); the correct path is Policies\\Microsoft\\Dsh."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SOFTWARE/Policies/Microsoft/Dsh",
+     "name": "AllowNewsAndInterests",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "start_recommendations_off",
+   "category": "windows",
+   "risk": "low",
+   "restart": "explorer",
+   "source": "builtin",
+   "requires": [
+    "win11"
+   ],
+   "name": {
+    "ar": "إيقاف التوصيات والنصائح في قائمة Start",
+    "en": "Disable Start menu tips & recommendations"
+   },
+   "desc": {
+    "ar": "يوقف عرض النصائح والاختصارات المقترحة في قائمة Start.",
+    "en": "Stops tips and suggested shortcuts in Start."
+   },
+   "why": {
+    "ar": "قائمة Start أنظف.",
+    "en": "Cleaner Start menu."
+   },
+   "impact": {
+    "ar": "تغيير في الشكل فقط.",
+    "en": "Appearance change only."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/Explorer/Advanced",
+     "name": "Start_IrisRecommendations",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "fast_startup_off",
+   "category": "windows",
+   "risk": "low",
+   "restart": "shutdown",
+   "source": "builtin",
+   "exclusive_group": "fast_startup",
+   "name": {
+    "ar": "إيقاف التشغيل السريع (Fast Startup)",
+    "en": "Disable Fast Startup"
+   },
+   "desc": {
+    "ar": "يجعل 'إيقاف التشغيل' إيقافاً كاملاً بدل الإيقاف الهجين الذي يحفظ حالة النظام.",
+    "en": "Makes Shut down a full shutdown instead of a hybrid one that saves the kernel state."
+   },
+   "why": {
+    "ar": "Fast Startup يحتفظ بجزء من حالة النظام، فلا تُصفَّر مدة تشغيل Windows، وقد تبقى مشاكل التعريفات أو التحديثات العالقة.",
+    "en": "Fast Startup keeps part of the system state, so uptime isn't reset and driver/update glitches can persist."
+   },
+   "impact": {
+    "ar": "إقلاع أبطأ بثوانٍ قليلة، مع بداية نظيفة في كل مرة. لا يعطّل الإسبات (Hibernate).",
+    "en": "Boot a few seconds slower, but a clean start every time. Hibernate is NOT disabled."
+   },
+   "warning": {
+    "ar": "يظهر أثره بعد أول إيقاف تشغيل كامل.",
+    "en": "Takes effect after the next full shutdown."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SYSTEM/CurrentControlSet/Control/Session Manager/Power",
+     "name": "HiberbootEnabled",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "fast_startup_on",
+   "category": "windows",
+   "risk": "low",
+   "restart": "shutdown",
+   "source": "builtin",
+   "exclusive_group": "fast_startup",
+   "name": {
+    "ar": "إعادة تفعيل التشغيل السريع (Fast Startup)",
+    "en": "Re-enable Fast Startup"
+   },
+   "desc": {
+    "ar": "يعيد تفعيل الإيقاف الهجين لإقلاع أسرع.",
+    "en": "Turns hybrid shutdown back on for faster boot."
+   },
+   "why": {
+    "ar": "إذا كنت أوقفته سابقاً بدون تويكر ميكر وتريد إرجاعه.",
+    "en": "If you turned it off outside Tweaker Maker and want it back."
+   },
+   "impact": {
+    "ar": "إقلاع أسرع بثوانٍ. يعمل فقط إذا كان الإسبات (Hibernate) مفعّلاً في Windows؛ هذا التويك لا يفعّل الإسبات.",
+    "en": "Boot a few seconds faster. Only works when hibernation is enabled; this tweak does not enable it."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SYSTEM/CurrentControlSet/Control/Session Manager/Power",
+     "name": "HiberbootEnabled",
+     "vtype": "REG_DWORD",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "wu_no_auto_restart",
+   "category": "windows",
+   "risk": "low",
+   "restart": "none",
+   "source": "builtin",
+   "name": {
+    "ar": "منع إعادة التشغيل التلقائي للتحديثات أثناء تسجيل الدخول",
+    "en": "No automatic update restarts while signed in"
+   },
+   "desc": {
+    "ar": "يمنع Windows Update من إعادة تشغيل الجهاز تلقائياً وأنت مسجّل الدخول. التحديثات تبقى تعمل.",
+    "en": "Windows Update won't auto-restart while you're signed in. Updates still install."
+   },
+   "why": {
+    "ar": "يمنع فقدان العمل أو انقطاع اللعب بسبب إعادة تشغيل مفاجئة.",
+    "en": "Prevents losing work or a game to a surprise restart."
+   },
+   "impact": {
+    "ar": "تحتاج لإعادة التشغيل يدوياً لإكمال التحديثات.",
+    "en": "You need to restart manually to finish updates."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKLM",
+     "key": "SOFTWARE/Policies/Microsoft/Windows/WindowsUpdate/AU",
+     "name": "NoAutoRebootWithLoggedOnUsers",
+     "vtype": "REG_DWORD",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "lock_screen_toasts_off",
+   "category": "windows",
+   "risk": "low",
+   "restart": "none",
+   "source": "aziz:w2",
+   "name": {
+    "ar": "إخفاء الإشعارات على شاشة القفل",
+    "en": "Hide notifications on the lock screen"
+   },
+   "desc": {
+    "ar": "لا تظهر الإشعارات ومحتواها على شاشة القفل.",
+    "en": "Notifications and their content don't show on the lock screen."
+   },
+   "why": {
+    "ar": "خصوصية: من يرى الشاشة المقفلة لا يرى رسائلك.",
+    "en": "Privacy: someone at your locked PC can't read your messages."
+   },
+   "impact": {
+    "ar": "لا تأثير على الأداء.",
+    "en": "No performance effect."
+   },
+   "fix": {
+    "ar": "الملف الأصلي أوقف كل الإشعارات بما فيها تنبيهات الأمان ومساحة القرص المنخفضة؛ هنا تُخفى من شاشة القفل فقط.",
+    "en": "The original disabled all notifications including security and low-disk alerts; here they're only hidden from the lock screen."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/Notifications/Settings",
+     "name": "NOC_GLOBAL_SETTING_ALLOW_TOASTS_ABOVE_LOCK",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "transparency_off",
+   "category": "visual",
+   "risk": "low",
+   "restart": "none",
+   "source": "aziz:w1",
+   "name": {
+    "ar": "إيقاف تأثير الشفافية",
+    "en": "Disable transparency effects"
+   },
+   "desc": {
+    "ar": "يوقف الشفافية في شريط المهام و Start ونوافذ النظام.",
+    "en": "Turns off transparency in the taskbar, Start and system windows."
+   },
+   "why": {
+    "ar": "يخفف الحمل على كرت الشاشة المدمج والأجهزة الضعيفة.",
+    "en": "Lightens the load on integrated GPUs and low-end PCs."
+   },
+   "impact": {
+    "ar": "ملحوظ على الأجهزة الضعيفة فقط.",
+    "en": "Noticeable on low-end PCs only."
+   },
+   "fix": {
+    "ar": "الملف الأصلي كتب 'EnablingTransparency' وهو اسم غير موجود فلم يكن يعمل إطلاقاً؛ الاسم الصحيح EnableTransparency.",
+    "en": "The original wrote 'EnablingTransparency', which doesn't exist, so it never worked; the correct name is EnableTransparency."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/Themes/Personalize",
+     "name": "EnableTransparency",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "animations_off",
+   "category": "visual",
+   "risk": "low",
+   "restart": "logoff",
+   "source": "aziz:w3",
+   "name": {
+    "ar": "إيقاف حركات النوافذ وشريط المهام",
+    "en": "Disable window & taskbar animations"
+   },
+   "desc": {
+    "ar": "يوقف حركة تصغير وتكبير النوافذ وحركات شريط المهام.",
+    "en": "Turns off minimise/maximise and taskbar animations."
+   },
+   "why": {
+    "ar": "إحساس بسرعة أكبر في الواجهة.",
+    "en": "Snappier-feeling UI."
+   },
+   "impact": {
+    "ar": "تحسين في الإحساس بالسرعة، والواجهة تبدو أقل نعومة.",
+    "en": "Feels faster; UI looks less smooth."
+   },
+   "fix": {
+    "ar": "الملف الأصلي يكتفي بفتح نافذة خيارات الأداء؛ هنا تُضبط القيم مباشرة مع إمكانية الاسترجاع.",
+    "en": "The original only opened Performance Options; here the values are set directly and can be reverted."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Control Panel/Desktop/WindowMetrics",
+     "name": "MinAnimate",
+     "vtype": "REG_SZ",
+     "value": "0"
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/Explorer/Advanced",
+     "name": "TaskbarAnimations",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "dark_mode",
+   "category": "visual",
+   "risk": "low",
+   "restart": "none",
+   "source": "builtin",
+   "name": {
+    "ar": "الوضع الداكن للنظام والتطبيقات",
+    "en": "Dark mode for Windows and apps"
+   },
+   "desc": {
+    "ar": "يفعّل المظهر الداكن لـ Windows والتطبيقات.",
+    "en": "Turns on the dark theme for Windows and apps."
+   },
+   "why": {
+    "ar": "أريح للعين ليلاً.",
+    "en": "Easier on the eyes at night."
+   },
+   "impact": {
+    "ar": "تغيير في الشكل فقط.",
+    "en": "Appearance change only."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/Themes/Personalize",
+     "name": "AppsUseLightTheme",
+     "vtype": "REG_DWORD",
+     "value": 0
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Software/Microsoft/Windows/CurrentVersion/Themes/Personalize",
+     "name": "SystemUsesLightTheme",
+     "vtype": "REG_DWORD",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "cleartype_on",
+   "category": "visual",
+   "risk": "low",
+   "restart": "logoff",
+   "source": "builtin",
+   "name": {
+    "ar": "تنعيم الخطوط (ClearType)",
+    "en": "Font smoothing (ClearType)"
+   },
+   "desc": {
+    "ar": "يفعّل ClearType لخطوط أوضح على الشاشات العادية.",
+    "en": "Enables ClearType for crisper text on standard displays."
+   },
+   "why": {
+    "ar": "قد تتعطل بعد بعض التويكات أو التعريفات.",
+    "en": "It can get switched off by other tweaks or drivers."
+   },
+   "impact": {
+    "ar": "نصوص أوضح.",
+    "en": "Clearer text."
+   },
+   "actions": [
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Control Panel/Desktop",
+     "name": "FontSmoothing",
+     "vtype": "REG_SZ",
+     "value": "2"
+    },
+    {
+     "type": "reg",
+     "hive": "HKCU",
+     "key": "Control Panel/Desktop",
+     "name": "FontSmoothingType",
+     "vtype": "REG_DWORD",
+     "value": 2
+    }
+   ]
+  }
+ ]
+}

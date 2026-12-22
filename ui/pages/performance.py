@@ -1,4 +1,4 @@
-"""Performance page: category menu (All / Games / Performance / Network / Privacy / Windows) and
+"""Performance page: category menu (All / Games / Performance / Network / Privacy / Windows / Visual) and
 one card per tweak with its risk level, apply / undo, and admin / restart badges."""
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import logging
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
-                               QMessageBox, QPushButton, QScrollArea, QVBoxLayout, QWidget)
+                               QLineEdit, QMessageBox, QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
 from app.i18n import language, tr
 from core import tweaks
@@ -14,7 +14,12 @@ from ui.widgets.common import StatTile, h_label
 
 log = logging.getLogger(__name__)
 
-CAT_ICONS = {"all": "◎", "games": "🎮", "performance": "⚡", "network": "🌐", "privacy": "🔒", "windows": "⊞"}
+CAT_ICONS = {"all": "◎", "games": "🎮", "performance": "⚡", "network": "🌐", "privacy": "🔒", "windows": "⊞",
+             "visual": "🎨"}
+
+
+def _esc(s: str) -> str:
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 def _badge(text: str, kind: str) -> QLabel:
@@ -30,6 +35,7 @@ class TweakCard(QFrame):
         self.page = page
         self.t = t
         self.applied = False
+        self.available = False
         self.setObjectName("TweakCard")
         lang = language()
         v = QVBoxLayout(self)
@@ -40,8 +46,8 @@ class TweakCard(QFrame):
         top.addWidget(_badge(tr(f"risk_{t.risk}"), t.risk))
         if t.admin:
             top.addWidget(_badge(tr("badge_admin"), "info"))
-        if t.restart:
-            top.addWidget(_badge(tr("badge_restart"), "info"))
+        if t.restart and t.restart != "none":
+            top.addWidget(_badge(tr("restart_" + t.restart), "info"))
         if t.action:
             top.addWidget(_badge(tr("badge_action"), "info"))
         top.addStretch(1)
@@ -56,7 +62,21 @@ class TweakCard(QFrame):
         desc = QLabel(t.desc(lang))
         desc.setObjectName("Muted")
         desc.setWordWrap(True)
-        v.addWidget(desc, 1)
+        v.addWidget(desc)
+        for attr, label in (("why", "tw_why"), ("impact", "tw_impact")):
+            txt = t.text(attr, lang)
+            if txt:
+                lab = QLabel(f"<b>{tr(label)}</b> {_esc(txt)}")
+                lab.setObjectName("Small")
+                lab.setWordWrap(True)
+                v.addWidget(lab)
+        warn = t.text("warning", lang)
+        if warn:
+            lab = QLabel("⚠  " + warn)
+            lab.setObjectName("TweakWarn")
+            lab.setWordWrap(True)
+            v.addWidget(lab)
+        v.addStretch(1)
         self.btn = QPushButton()
         self.btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn.clicked.connect(lambda: page.toggle(self))
@@ -66,7 +86,8 @@ class TweakCard(QFrame):
         v.addLayout(row)
 
     def refresh(self, engine: tweaks.Engine):
-        if not engine.is_available(self.t):
+        self.available = engine.is_available(self.t)
+        if not self.available:
             self.applied = False
             self.state.setText(tr("tw_unavailable"))
             self.state.setProperty("on", "false")
@@ -151,7 +172,8 @@ class PerformancePage(QScrollArea):
         ml.setSpacing(4)
         self.cats = QButtonGroup(self)
         for i, key in enumerate(("all",) + tweaks.CATEGORIES):
-            b = QPushButton(f"{CAT_ICONS[key]}  {tr('cat_' + key)}")
+            n = sum(1 for t in tweaks.CATALOG if key == "all" or t.category == key)
+            b = QPushButton(f"{CAT_ICONS.get(key, '•')}  {tr('cat_' + key)}  {n}")
             b.setObjectName("CatPill")
             b.setCheckable(True)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -165,6 +187,13 @@ class PerformancePage(QScrollArea):
 
         tools = QHBoxLayout()
         tools.setSpacing(10)
+        self.query = ""
+        self.search = QLineEdit()
+        self.search.setPlaceholderText(tr("perf_search"))
+        self.search.setClearButtonEnabled(True)
+        self.search.setMaximumWidth(280)
+        self.search.textChanged.connect(self._set_query)
+        tools.addWidget(self.search)
         tools.addWidget(QLabel(tr("perf_risk_filter")))
         self.risk_box = QComboBox()
         for key in ("any",) + tweaks.RISKS:
@@ -215,7 +244,15 @@ class PerformancePage(QScrollArea):
         return 3 if w > 1150 else 2 if w > 700 else 1
 
     def _visible(self, c: TweakCard) -> bool:
+        if self.query:
+            hay = " ".join((c.t.title_en, c.t.title_ar, c.t.desc_en, c.t.desc_ar)).lower()
+            if self.query not in hay:
+                return False
         return (self.cat == "all" or c.t.category == self.cat) and (self.risk == "any" or c.t.risk == self.risk)
+
+    def _set_query(self, text):
+        self.query = text.strip().lower()
+        self._layout_cards()
 
     def _layout_cards(self):
         if not hasattr(self, "cards"):
@@ -240,14 +277,24 @@ class PerformancePage(QScrollArea):
         self.risk = key or "any"
         self._layout_cards()
 
+    def _safe(self, c: TweakCard) -> bool:
+        """Low-risk, not applied, available, allowed without admin (unless elevated), not a pick-one group."""
+        t = c.t
+        return (not t.action and not c.applied and t.risk == "low" and not t.group and c.available
+                and (tweaks.is_admin() or not t.admin))
+
     def refresh(self):
-        for c in self.cards:
-            c.refresh(self.engine)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            self.engine.invalidate()
+            for c in self.cards:
+                c.refresh(self.engine)
+        finally:
+            QApplication.restoreOverrideCursor()
         toggles = [c for c in self.cards if not c.t.action]
         self.t_on.set(str(sum(1 for c in toggles if c.applied)))
         self.t_avail.set(str(len(toggles)))
-        self.t_safe.set(str(sum(1 for c in toggles if not c.applied and c.t.risk == "low"
-                                and self.engine.is_available(c.t) and (tweaks.is_admin() or not c.t.admin))))
+        self.t_safe.set(str(sum(1 for c in self.cards if self._safe(c))))
 
     # ------------------------------------------------------------------ actions
     def _toast(self, text, kind="info"):
@@ -266,7 +313,9 @@ class PerformancePage(QScrollArea):
             return True
         except tweaks.TweakError as e:
             log.warning("tweak %s failed: %s %s", t.id, e.code, e.detail)
-            self._toast(tr("perf_err_admin") if e.code == "admin" else tr("perf_err_failed", d=e.detail), "error")
+            msg = {"admin": tr("perf_err_admin"), "unavailable": tr("tw_unavailable")}.get(
+                e.code, tr("perf_err_failed", d=e.detail))
+            self._toast(msg, "error")
             return False
         finally:
             QApplication.restoreOverrideCursor()
@@ -283,13 +332,12 @@ class PerformancePage(QScrollArea):
             elif undo:
                 self._toast(tr("perf_done_undo", name=name), "success")
             else:
-                self._toast(tr("perf_done_apply", name=name) + (" " + tr("perf_restart_hint") if t.restart else ""),
-                            "success")
+                hint = "" if t.restart == "none" else " " + tr("hint_" + t.restart)
+                self._toast(tr("perf_done_apply", name=name) + hint, "success")
         self.refresh()
 
     def _apply_safe(self):
-        todo = [c.t for c in self.cards if self._visible(c) and not c.t.action and not c.applied
-                and c.t.risk == "low" and self.engine.is_available(c.t) and (tweaks.is_admin() or not c.t.admin)]
+        todo = [c.t for c in self.cards if self._visible(c) and self._safe(c)]
         if not todo:
             self._toast(tr("perf_nothing"))
             return
