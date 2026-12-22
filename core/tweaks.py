@@ -306,9 +306,12 @@ class Env:
         return e
 
 
-def requirement_met(req: Optional[str], env: Env, store: Store) -> bool:
+def requirement_met(req, env: Env, store: Store) -> bool:
+    """req: None, a name, or a list of names (all must be met)."""
     if not req:
         return True
+    if isinstance(req, (list, tuple)):
+        return all(requirement_met(r, env, store) for r in req)
     if req == "win11":
         return env.build >= 22000
     if req == "dedicated_gpu":
