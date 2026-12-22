@@ -67,13 +67,28 @@ QToolTip {{ background: {p.surface2}; color: {p.text}; border: 1px solid {p.bord
 #Sidebar[rtl="true"] {{ border-right: none; border-left: 1px solid {p.border}; }}
 #Brand {{ font-size: 19pt; font-weight: 800; letter-spacing: 4px; color: {p.text}; }}
 #Tagline {{ font-size: 7pt; letter-spacing: 2px; color: {p.muted}; }}
-#SectionLabel {{ font-size: 7.5pt; font-weight: 700; letter-spacing: 1.5px; color: {p.muted}; padding: 14px 14px 4px 14px; }}
-QPushButton#Nav {{ text-align: left; padding: 10px 14px; border: none; border-radius: 10px; font-size: 10.5pt;
-    font-weight: 600; color: {p.muted}; background: transparent; }}
-QPushButton#Nav[rtl="true"] {{ text-align: right; }}
+#SectionLabel {{ font-size: 7.5pt; font-weight: 800; letter-spacing: 1.5px; color: {p.muted}; padding: 10px 14px 4px 14px; }}
+#SideSep {{ background: {p.border}; margin: 0 8px; }}
+QPushButton#Nav {{ text-align: left; padding: 9px 14px; margin: 1px 0; border: none; border-left: 3px solid transparent;
+    border-radius: 10px; font-size: 10.5pt; font-weight: 600; color: {p.muted}; background: transparent; }}
+QPushButton#Nav[rtl="true"] {{ text-align: right; border-left: none; border-right: 3px solid transparent; }}
 QPushButton#Nav:hover {{ background: {p.surface2}; color: {p.text}; }}
-QPushButton#Nav:checked {{ background: {acc_soft}; color: {p.text}; border-left: 3px solid {p.accent}; }}
-QPushButton#Nav[rtl="true"]:checked {{ border-left: none; border-right: 3px solid {p.accent}; }}
+QPushButton#Nav:checked {{ background: {acc_grad}; color: white; border-left: 3px solid white; }}
+QPushButton#Nav[rtl="true"]:checked {{ border-left: none; border-right: 3px solid white; }}
+/* ---------- protection */
+#SecHero {{ background: {acc_soft}; border: 1px solid {soft(p.accent, 0.35)}; border-radius: 18px; }}
+#SecTitle {{ font-size: 18pt; font-weight: 800; }}
+#SecTitle[state="ok"] {{ color: #22c55e; }}
+#SecTitle[state="warn"] {{ color: #f59e0b; }}
+#SecTitle[state="bad"] {{ color: #ef4444; }}
+#SecCard {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 14px; }}
+#SecCard:hover {{ border-color: {soft(p.accent, 0.6)}; }}
+#SecCard[state="bad"] {{ border-color: {soft('#ef4444', 0.6)}; }}
+#SecCard[state="warn"] {{ border-color: {soft('#f59e0b', 0.5)}; }}
+#SecIcon {{ font-size: 16pt; border-radius: 22px; background: {soft('#8d94a6', 0.15)}; }}
+#SecIcon[state="ok"] {{ background: {soft('#22c55e', 0.16)}; }}
+#SecIcon[state="warn"] {{ background: {soft('#f59e0b', 0.18)}; }}
+#SecIcon[state="bad"] {{ background: {soft('#ef4444', 0.18)}; }}
 QPushButton#Coll {{ text-align: left; padding: 6px 14px; border: none; border-radius: 8px; color: {p.muted}; background: transparent; }}
 QPushButton#Coll[rtl="true"] {{ text-align: right; }}
 QPushButton#Coll:hover {{ background: {p.surface2}; color: {p.text}; }}

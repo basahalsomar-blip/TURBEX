@@ -19,6 +19,7 @@ from ui.pages.home import HomePage
 from ui.pages.library import LibraryPage
 from ui.pages.performance import PerformancePage
 from ui.pages.programs import ProgramsPage
+from ui.pages.protection import ProtectionPage
 from ui.pages.settings_page import SettingsPage
 from ui.pages.specs import SpecsPage
 from ui.pages.stats import StatsPage
@@ -85,24 +86,35 @@ class MainWindow(QMainWindow):
         brand.addLayout(bt)
         brand.addStretch(1)
         sv.addLayout(brand)
-        sv.addSpacing(22)
+        sv.addSpacing(14)
         self.nav = QButtonGroup(self)
         self.nav_buttons = {}
-        for i, (key, icon) in enumerate((("nav_home", "⌂"), ("nav_library", "▦"), ("nav_stats", "▮▯"),
-                                         ("nav_perf", "⚡"), ("nav_specs", "🖥"), ("nav_programs", "▤"),
-                                         ("nav_settings", "⚙"))):
-            b = QPushButton(f"  {icon}   {tr(key)}")
+        # button id == page index in the stack (see the page list below)
+        NAV = {"nav_home": (0, "⌂"), "nav_library": (1, "▦"), "nav_stats": (2, "◔"), "nav_perf": (3, "⚡"),
+               "nav_protect": (4, "🛡"), "nav_specs": (5, "🖥"), "nav_programs": (6, "▤"), "nav_settings": (7, "⚙")}
+
+        def nav_button(key):
+            idx, icon = NAV[key]
+            b = QPushButton(f"{icon}   {tr(key)}")
             b.setObjectName("Nav")
             b.setProperty("rtl", "true" if is_rtl() else "false")
             b.setCheckable(True)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
-            self.nav.addButton(b, i)
+            self.nav.addButton(b, idx)
             self.nav_buttons[key] = b
-            sv.addWidget(b)
+            return b
+
+        for section, keys in (("nav_sec_play", ("nav_home", "nav_library", "nav_stats")),
+                              ("nav_sec_tools", ("nav_perf", "nav_protect", "nav_specs", "nav_programs"))):
+            lab = QLabel(tr(section))
+            lab.setObjectName("SectionLabel")
+            sv.addWidget(lab)
+            for key in keys:
+                sv.addWidget(nav_button(key))
+            sv.addSpacing(6)
         self.nav.idClicked.connect(self._nav)
         lab = QLabel(tr("collections"))
         lab.setObjectName("SectionLabel")
-        sv.addSpacing(10)
         sv.addWidget(lab)
         self.coll_area = QScrollArea()
         self.coll_area.setWidgetResizable(True)
@@ -120,6 +132,13 @@ class MainWindow(QMainWindow):
         self.scan_bar.hide()
         sv.addWidget(self.scan_label)
         sv.addWidget(self.scan_bar)
+        sep = QFrame()
+        sep.setObjectName("SideSep")
+        sep.setFixedHeight(1)
+        sv.addSpacing(6)
+        sv.addWidget(sep)
+        sv.addSpacing(6)
+        sv.addWidget(nav_button("nav_settings"))
         h.addWidget(side)
 
         # ---------------------------------------------------------------- content
@@ -154,11 +173,13 @@ class MainWindow(QMainWindow):
         self.library = LibraryPage(ctl, pal_fn)
         self.stats = StatsPage(ctl, pal_fn)
         self.performance = PerformancePage(ctl)
+        self.protection = ProtectionPage(ctl)
         self.specs = SpecsPage(ctl)
         self.programs = ProgramsPage(ctl)
         self.settings_page = SettingsPage(ctl)
         self.details = DetailsPage(ctl, pal_fn)
-        for p in (self.home, self.library, self.stats, self.performance, self.specs, self.programs,
+        # order == nav button ids
+        for p in (self.home, self.library, self.stats, self.performance, self.protection, self.specs, self.programs,
                   self.settings_page, self.details):
             self.stack.addWidget(p)
         cv.addWidget(self.stack, 1)
@@ -193,7 +214,7 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("Ctrl+N"), self, self.add_game)
         QShortcut(QKeySequence("Alt+Left"), self, self.go_back)
         QShortcut(QKeySequence("Escape"), self, self._escape)
-        for i in range(7):
+        for i in range(8):
             QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self, lambda i=i: self._nav(i, set_button=True))
 
         self._setup_tray()
