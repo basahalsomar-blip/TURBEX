@@ -102,7 +102,9 @@ def evaluate(d: dict, now: Optional[dt.datetime] = None) -> Report:
     mp = d.get("defender") or {}
     avs = d.get("av") or []
     avs = avs if isinstance(avs, list) else [avs]
-    other = [a for a in avs if "defender" not in str(a.get("name", "")).lower() and _av_on(int(a.get("state") or 0))]
+    other = [a for a in avs if str(a.get("name", "")).strip().lower() not in ("windows defender", "microsoft defender",
+                                                                              "microsoft defender antivirus")
+             and _av_on(int(a.get("state") or 0))]
 
     # antivirus
     if mp.get("av") or other:
