@@ -67,7 +67,7 @@ def game_mood(entries: list):
     if not entries:
         return None
     avg = sum(POINTS[e["mood"]] for e in entries) / len(entries)
-    return ICONS["love"] if avg >= 2.5 else ICONS["good"] if avg >= 1.6 else ICONS["meh"] if avg >= 0.8 else ICONS["rage"]
+    return ICONS["love"] if avg >= 2.5 else ICONS["good"] if avg >= 1.5 else ICONS["meh"] if avg >= 0.8 else ICONS["rage"]
 
 
 def summary(settings, games) -> dict:
