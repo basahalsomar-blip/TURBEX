@@ -90,6 +90,14 @@ QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}
 #ToolTitle {{ font-size: 11pt; font-weight: 800; }}
 QPushButton#IconBtn {{ padding: 0; font-size: 13pt; border-radius: 19px; }}
 #LockOverlay {{ background: {p.bg}; }}
+#NavCount {{ background: {p.surface2}; color: {p.muted}; border-radius: 8px; padding: 1px 7px; font-size: 8pt; font-weight: 700; }}
+#NavCount[hot="true"] {{ background: #e5484d; color: white; }}
+QPushButton#PlayerCard {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 12px; min-height: 56px; }}
+QPushButton#PlayerCard:hover {{ border: 1px solid {p.accent}; background: {acc_soft}; }}
+#PlayerName {{ font-weight: 800; color: {p.text}; background: transparent; }}
+#PlayerInfo {{ font-size: 8pt; color: {p.muted}; background: transparent; }}
+QProgressBar#PlayerXP {{ background: {p.surface2}; border: none; border-radius: 2px; }}
+QProgressBar#PlayerXP::chunk {{ background: {acc_grad}; border-radius: 2px; }}
 #ScoreCard {{ background: {acc_soft}; border: 1px solid {soft(p.accent, 0.5)}; border-radius: 16px; }}
 #ScoreNum {{ font-size: 34pt; font-weight: 900; color: {p.accent}; min-width: 90px; }}
 #TipCard {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 14px; }}

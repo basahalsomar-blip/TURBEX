@@ -121,3 +121,13 @@ def test_activity_calendar_widget():
     cal.grab()                                                          # paints without errors
     assert cal._cell_at(cal._origin() + 2, 2) is not None
     cal.deleteLater()
+
+
+def test_player_level():
+    assert fun.player_level(0) == (1, 0.0)
+    assert fun.player_level(3600)[0] == 1 and abs(fun.player_level(3600)[1] - 0.5) < 1e-9
+    assert fun.player_level(2 * 3600) == (2, 0.0)
+    assert fun.player_level(8 * 3600)[0] == 3
+    assert fun.player_level(162 * 3600)[0] == 10
+    for k in ("player_default", "player_level", "player_tip", "player_tip_n"):
+        assert k in S

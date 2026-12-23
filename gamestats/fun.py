@@ -205,3 +205,13 @@ def week_compare(sessions: list, today: Optional[dt.date] = None):
         elif 7 <= age < 14:
             last += s.get("duration_s") or 0
     return this, last
+
+
+# ---------------------------------------------------------------------------------------- player level
+def player_level(seconds: float) -> tuple:
+    """(level, progress 0..1 to the next level). Level L starts at 2*(L-1)^2 hours played:
+    Lv 2 = 2 h, Lv 3 = 8 h, Lv 5 = 32 h, Lv 10 = 162 h."""
+    hours = max(0.0, (seconds or 0) / 3600)
+    lvl = int((hours / 2) ** 0.5) + 1
+    start, nxt = 2 * (lvl - 1) ** 2, 2 * lvl ** 2
+    return lvl, min(1.0, max(0.0, (hours - start) / (nxt - start)))

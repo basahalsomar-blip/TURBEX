@@ -98,9 +98,10 @@ class MainWindow(QMainWindow):
         sv.addSpacing(14)
         self.nav = QButtonGroup(self)
         self.nav_buttons = {}
+        self.nav_counts = {}
         # button id == page index in the stack (see the page list below)
-        NAV = {"nav_home": (0, "⌂"), "nav_library": (1, "▦"), "nav_stats": (2, "◔"), "nav_chat": (3, "💬"),
-               "nav_protect": (4, "🛡"), "nav_specs": (5, "🖥"), "nav_programs": (6, "▤"), "nav_gamers": (7, "🎮"), "nav_build": (8, "🧩"), "nav_people": (13, "👥"),
+        NAV = {"nav_home": (0, "🏠"), "nav_library": (1, "📚"), "nav_stats": (2, "📊"), "nav_chat": (3, "💬"),
+               "nav_protect": (4, "🛡"), "nav_specs": (5, "🖥"), "nav_programs": (6, "📦"), "nav_gamers": (7, "🎮"), "nav_build": (8, "🧩"), "nav_people": (13, "👥"),
                "nav_update": (9, "⬆")}
         self.PAGE = {"chat": 3, "protection": 4, "specs": 5, "programs": 6, "gamers": 7, "build": 8, "update": 9,
                      "settings": 10,
@@ -116,6 +117,15 @@ class MainWindow(QMainWindow):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             self.nav.addButton(b, idx)
             self.nav_buttons[key] = b
+            bl = QHBoxLayout(b)
+            bl.setContentsMargins(0, 0, 10, 0)
+            bl.addStretch(1)
+            cnt = QLabel()
+            cnt.setObjectName("NavCount")
+            cnt.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+            cnt.hide()
+            bl.addWidget(cnt)
+            self.nav_counts[key] = cnt
             return b
 
         for section, keys in (("nav_sec_play", ("nav_home", "nav_library", "nav_stats", "nav_chat")),
@@ -152,6 +162,36 @@ class MainWindow(QMainWindow):
         sv.addSpacing(6)
         sv.addWidget(sep)
         sv.addSpacing(6)
+        # player card: avatar, name, level from play time, XP bar, streak (click = Stats)
+        self.player = QPushButton()
+        self.player.setObjectName("PlayerCard")
+        self.player.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.player.setToolTip(tr("player_tip"))
+        self.player.clicked.connect(lambda: self._nav(2, set_button=True))
+        pl = QHBoxLayout(self.player)
+        pl.setContentsMargins(10, 8, 10, 8)
+        pl.setSpacing(10)
+        self.player_avatar = QLabel()
+        self.player_avatar.setFixedSize(36, 36)
+        pl.addWidget(self.player_avatar)
+        pv = QVBoxLayout()
+        pv.setSpacing(3)
+        self.player_name = QLabel()
+        self.player_name.setObjectName("PlayerName")
+        self.player_info = QLabel()
+        self.player_info.setObjectName("PlayerInfo")
+        self.player_xp = QProgressBar()
+        self.player_xp.setObjectName("PlayerXP")
+        self.player_xp.setFixedHeight(5)
+        self.player_xp.setTextVisible(False)
+        self.player_xp.setRange(0, 100)
+        for w in (self.player_name, self.player_info, self.player_xp):
+            w.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+            pv.addWidget(w)
+        self.player_avatar.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        pl.addLayout(pv, 1)
+        sv.addWidget(self.player)
+        sv.addSpacing(4)
         self.update_nav = nav_button("nav_update")
         sv.addWidget(self.update_nav)
         h.addWidget(side)
@@ -291,6 +331,58 @@ class MainWindow(QMainWindow):
         self.apply_theme()
         self.refresh_collections()
         self.nav_buttons["nav_home"].setChecked(True)
+        self.refresh_sidebar()
+        ctl.library_changed.connect(self.refresh_sidebar)
+        self._side_timer = QTimer(self)
+        self._side_timer.timeout.connect(self.refresh_sidebar)
+        self._side_timer.start(60_000)
+
+    # ------------------------------------------------------------------ sidebar extras
+    def refresh_sidebar(self):
+        """Counters next to the nav buttons and the player card (level from all play time, streak)."""
+        from gamestats import fun
+        games = list(getattr(self.ctl, "games", []) or [])
+        self._set_count("nav_library", len(games))
+        try:
+            ups = len(getattr(self.programs, "upgrades", []) or [])
+        except Exception:
+            ups = 0
+        self._set_count("nav_programs", ups, hot=True)
+        try:
+            sess = self.ctl.db.sessions()
+        except Exception:
+            sess = []
+        total = sum(int(s.get("duration_s") or 0) for s in sess)
+        lvl, prog = fun.player_level(total)
+        streak = fun.streak(sess) if sess else 0
+        name = (self.ctl.settings.get("chat_name") or "").strip() or tr("player_default")
+        self.player_name.setText(name)
+        info = tr("player_level", n=lvl)
+        if streak:
+            info += f"  ·  🔥 {streak}"
+        self.player_info.setText(info)
+        self.player_xp.setValue(int(prog * 100))
+        self.player.setToolTip(tr("player_tip_n", n=lvl + 1, p=int(prog * 100)))
+        try:
+            from PySide6.QtGui import QPixmap
+            from ui.pages.chat import avatar_color, avatar_image
+            from ui.chat_net import my_identity
+            img = avatar_image(name, avatar_color(my_identity(self.ctl.settings)), 72)
+            pm = QPixmap.fromImage(img)
+            pm.setDevicePixelRatio(2)
+            self.player_avatar.setPixmap(pm)
+        except Exception:
+            self.player_avatar.setText("🎮")
+
+    def _set_count(self, key, n, hot=False):
+        lab = self.nav_counts.get(key)
+        if lab is None:
+            return
+        lab.setText(str(n))
+        lab.setProperty("hot", "true" if hot else "false")
+        lab.style().unpolish(lab)
+        lab.style().polish(lab)
+        lab.setVisible(bool(n))
 
     # ------------------------------------------------------------------ theme
     def apply_theme(self):
@@ -392,9 +484,9 @@ class MainWindow(QMainWindow):
             for c in g.categories:
                 counts[c] = counts.get(c, 0) + 1
         fav = sum(1 for g in self.ctl.games if g.favorite)
-        items = [("★  " + tr("favorites"), None, fav)]
+        items = [("⭐  " + tr("favorites"), None, fav)]
         for c in self.ctl.db.list_categories():
-            icon = "▤" if c["kind"] == "collection" else "#"
+            icon = "📁" if c["kind"] == "collection" else "🏷"
             items.append((f"{icon}  {c['name']}", c["name"], counts.get(c["name"], 0)))
         for label, name, n in items:
             b = QPushButton(f"{label}   {n}" if n else label)
