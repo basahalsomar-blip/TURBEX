@@ -163,3 +163,25 @@ def test_game_facts_and_podium():
     for k in ("gf_rank", "gf_sessions", "gf_avg", "gf_longest", "gf_first", "podium_title",
               "mini_challenges", "mini_free", "mini_wishlist", "mini_ch_val", "mini_wish_val"):
         assert k in S
+
+
+def test_year_summary_and_past_weeks():
+    y = TODAY.year
+    sessions = [sess(dt.date(y, 3, 1), dur=3600, gid=1), sess(dt.date(y, 3, 2), dur=7200, gid=2),
+                sess(dt.date(y, 3, 3), dur=600, gid=1), sess(dt.date(y, 7, 9), dur=900, gid=1),
+                sess(dt.date(y - 1, 5, 5), dur=99999, gid=3)]
+    s = fun.year_summary(sessions, y)
+    assert s["total"] == 12300 and s["sessions"] == 4 and s["days"] == 4 and s["games"] == 2
+    assert s["top_game"] == 2 and s["top_secs"] == 7200 and s["month"] == 3
+    assert s["longest"] == 7200 and s["streak"] == 3
+    assert fun.year_summary(sessions, y + 5) == {"total": 0}
+    last_sun = fun.week_start(TODAY) - dt.timedelta(weeks=1)
+    weeks = fun.past_weeks([sess(last_sun + dt.timedelta(days=d), dur=4000, gid=d) for d in range(4)], 3, TODAY)
+    assert [w[0] for w in weeks] == [last_sun, last_sun - dt.timedelta(weeks=1), last_sun - dt.timedelta(weeks=2)]
+    assert weeks[0][1] >= 3 and weeks[1][1] == 0                         # days, variety, hours, marathon
+    # a later session must not count for an earlier week
+    assert fun.challenges([sess(TODAY, dur=4000)], fun.week_start(TODAY) - dt.timedelta(days=1))[0][1] == 0
+    for m in range(1, 13):
+        assert f"month_{m}" in S
+    for k in ("wr_title", "wr_top", "live_cpu", "live_free", "wheel_history", "wc_past"):
+        assert k in S

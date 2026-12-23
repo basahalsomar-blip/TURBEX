@@ -314,6 +314,11 @@ class WheelPage(QScrollArea):
             row.addWidget(b)
         row.addStretch(1)
         v.addLayout(row)
+        self.history = QLabel()
+        self.history.setObjectName("Muted")
+        self.history.setWordWrap(True)
+        self.history.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        v.addWidget(self.history)
         self.picked = None
         self.anim = QVariantAnimation(self)
         self.anim.setEasingCurve(QEasingCurve.Type.OutCubic)
@@ -329,6 +334,7 @@ class WheelPage(QScrollArea):
 
     def reload(self):
         self.wheel.set_items(pick_slices(list(getattr(self.ctl, "games", []) or [])))
+        self._show_history()
         self.picked = None
         self._show_buttons(False)
         enough = len(self.wheel.items) >= 2
@@ -359,6 +365,25 @@ class WheelPage(QScrollArea):
         self.result.setText("🎉  " + tr("wheel_result", name=title))
         self.confetti.burst()
         self._show_buttons(True)
+        self._remember(title)
+
+    def _history(self) -> list:
+        import json
+        try:
+            h = json.loads(self.ctl.settings.get("wheel_history") or "[]")
+        except (TypeError, ValueError):
+            h = []
+        return [str(x) for x in h if x][:6] if isinstance(h, list) else []
+
+    def _remember(self, title):
+        import json
+        h = [title] + self._history()
+        self.ctl.settings.set("wheel_history", json.dumps(h[:6], ensure_ascii=False))
+        self._show_history()
+
+    def _show_history(self):
+        h = self._history()
+        self.history.setText(("🕘  " + tr("wheel_history") + "   " + "   ·   ".join(h)) if h else "")
 
     def _show_buttons(self, on):
         self.play_btn.setVisible(on)
@@ -553,6 +578,10 @@ class ChallengesPage(QScrollArea):
         self.grid = QGridLayout()
         self.grid.setSpacing(12)
         v.addLayout(self.grid)
+        v.addWidget(h_label("🗂  " + tr("wc_past")))
+        self.past = QHBoxLayout()
+        self.past.setSpacing(8)
+        v.addLayout(self.past)
         v.addStretch(1)
         ctl.library_changed.connect(self.refresh)
 
@@ -585,6 +614,17 @@ class ChallengesPage(QScrollArea):
                 it.widget().deleteLater()
         for i, (key, val, target) in enumerate(items):
             self.grid.addWidget(self._card(key, val, target), i // 2, i % 2)
+        while self.past.count():
+            it = self.past.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        for sunday, got, total in fun.past_weeks(sess, 6):
+            medal = "🏆" if got == total else ("⭐" if got >= total // 2 else "▫")
+            chip = QLabel(f"{medal}  {sunday.strftime('%m/%d')}\n{got}/{total}")
+            chip.setObjectName("PastWeek")
+            chip.setProperty("full", "true" if got == total else "false")
+            chip.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.past.addWidget(chip, 1)
 
     def _card(self, key, val, target) -> QWidget:
         from gamestats.stats import fmt_duration

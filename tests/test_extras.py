@@ -162,3 +162,30 @@ def test_effects_paint(tmp_path):
     lb.close()
     for k in ("lb_view", "lb_close", "fg_ends_in", "fg_starts_in", "wish_free_now"):
         assert k in S
+
+
+def test_wheel_history_and_past_weeks_ui():
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from PySide6.QtCore import QObject, Signal
+    from themes.theme import make_palette
+    from ui.pages.extras import ChallengesPage, WheelPage
+
+    class Ctl(QObject):
+        toast = Signal(str, str)
+        library_changed = Signal()
+
+    ctl = Ctl()
+    ctl.settings = FakeSettings()
+    ctl.games = [SimpleNamespace(id=i, title=f"Game {i}", installed=True) for i in range(3)]
+    ctl.db = SimpleNamespace(sessions=lambda **k: [])
+    pal = make_palette("dark", "#7c5cff")
+    w = WheelPage(ctl, lambda: pal)
+    w.reload()
+    for i in range(8):
+        w._remember(f"G{i}")
+    assert w._history()[0] == "G7" and len(w._history()) == 6
+    assert "G7" in w.history.text()
+    ch = ChallengesPage(ctl)
+    ch.refresh()
+    assert ch.past.count() == 6

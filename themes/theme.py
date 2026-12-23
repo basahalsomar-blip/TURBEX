@@ -90,6 +90,18 @@ QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}
 #ToolTitle {{ font-size: 11pt; font-weight: 800; }}
 QPushButton#IconBtn {{ padding: 0; font-size: 13pt; border-radius: 19px; }}
 #LockOverlay {{ background: {p.bg}; }}
+#Wrapped {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {p.accent}, stop:0.55 #ff5c8a, stop:1 #f59e0b); border-radius: 18px; }}
+#WrappedTitle {{ color: white; font-size: 17pt; font-weight: 900; background: transparent; }}
+#WrappedCell {{ background: rgba(0, 0, 0, 0.22); border-radius: 12px; }}
+#WrappedBig {{ color: white; font-size: 12.5pt; font-weight: 900; background: transparent; }}
+#WrappedSmall {{ color: rgba(255, 255, 255, 0.82); font-size: 8.5pt; background: transparent; }}
+#LiveVal {{ font-size: 12pt; font-weight: 800; color: {p.text}; background: transparent; }}
+QProgressBar#LiveBar {{ background: {p.surface2}; border: none; border-radius: 4px; }}
+QProgressBar#LiveBar::chunk {{ background: #22c55e; border-radius: 4px; }}
+QProgressBar#LiveBar[level="mid"]::chunk {{ background: #f59e0b; }}
+QProgressBar#LiveBar[level="high"]::chunk {{ background: #e5484d; }}
+#PastWeek {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 10px; padding: 8px; font-weight: 700; color: {p.muted}; }}
+#PastWeek[full="true"] {{ border: 1px solid #22c55e; color: {p.text}; }}
 QScrollArea#SideScroll, #SideScrollBody {{ background: transparent; border: none; }}
 #Lightbox {{ background: rgba(0, 0, 0, 0.92); }}
 #LightCaption {{ color: white; font-weight: 700; background: transparent; }}

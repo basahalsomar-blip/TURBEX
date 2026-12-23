@@ -185,6 +185,20 @@ class StatsPage(QScrollArea):
         al.addLayout(self.ach_grid)
         v.addWidget(acard)
 
+        # year in review
+        self.wrapped = QFrame()
+        self.wrapped.setObjectName("Wrapped")
+        wl = QVBoxLayout(self.wrapped)
+        wl.setContentsMargins(24, 20, 24, 20)
+        wl.setSpacing(10)
+        self.wrapped_title = QLabel()
+        self.wrapped_title.setObjectName("WrappedTitle")
+        wl.addWidget(self.wrapped_title)
+        self.wrapped_grid = QGridLayout()
+        self.wrapped_grid.setSpacing(10)
+        wl.addLayout(self.wrapped_grid)
+        v.addWidget(self.wrapped)
+
         # podium: your 3 most played games
         pcard = QFrame()
         pcard.setObjectName("Card")
@@ -325,10 +339,48 @@ class StatsPage(QScrollArea):
         played = sum(1 for w in weeks for _, s in w if s > 0)
         self.act_days.setText(tr("activity_days", n=played))
         self._fill_podium(sess)
+        self._fill_wrapped(sess)
         hours = fun.hour_buckets(sess)
         self.hours.set_data([(str(h) if h % 3 == 0 else "", v) for h, v in enumerate(hours)])
         fav = fun.favorite_time(hours)
         self.fav_time.setText(tr("fav_time_" + fav) if fav else tr("no_sessions"))
+
+    def _fill_wrapped(self, sess):
+        year = dt.date.today().year
+        y = fun.year_summary(sess, year)
+        self.wrapped.setVisible(bool(y["total"]))
+        if not y["total"]:
+            return
+        self.wrapped_title.setText("🎆  " + tr("wr_title", y=year))
+        while self.wrapped_grid.count():
+            it = self.wrapped_grid.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        lang = language()
+        g = self.ctl.game(y["top_game"]) if hasattr(self.ctl, "game") else None
+        cells = (("⏱", stats.fmt_duration(y["total"], lang), tr("wr_total")),
+                 ("🏆", g.title if g else "—", tr("wr_top", t=stats.fmt_duration(y["top_secs"], lang))),
+                 ("📅", str(y["days"]), tr("wr_days")),
+                 ("🎮", str(y["games"]), tr("wr_games")),
+                 ("🔥", str(y["streak"]), tr("wr_streak")),
+                 ("🏃", stats.fmt_duration(y["longest"], lang), tr("wr_longest")),
+                 ("🗓", tr("month_" + str(y["month"])), tr("wr_month")),
+                 ("🎬", str(y["sessions"]), tr("wr_sessions")))
+        for i, (ic, big, small) in enumerate(cells):
+            cell = QFrame()
+            cell.setObjectName("WrappedCell")
+            cl = QVBoxLayout(cell)
+            cl.setContentsMargins(14, 10, 14, 10)
+            cl.setSpacing(2)
+            b = QLabel(f"{ic}  {big}")
+            b.setObjectName("WrappedBig")
+            b.setWordWrap(True)
+            s = QLabel(small)
+            s.setObjectName("WrappedSmall")
+            s.setWordWrap(True)
+            cl.addWidget(b)
+            cl.addWidget(s)
+            self.wrapped_grid.addWidget(cell, i // 4, i % 4)
 
     def _fill_podium(self, sess):
         while self.podium.count():

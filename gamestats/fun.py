@@ -230,7 +230,8 @@ def week_start(today: Optional[dt.date] = None) -> dt.date:
 def challenges(sessions: list, today: Optional[dt.date] = None) -> list:
     """[(key, value, target)] for this week (Sunday..today). Value is capped at target."""
     start = week_start(today)
-    week = [s for s in sessions if _day(s["started_at"]) >= start and (s.get("duration_s") or 0) > 0]
+    today = today or dt.date.today()
+    week = [s for s in sessions if start <= _day(s["started_at"]) <= today and (s.get("duration_s") or 0) > 0]
     before = [s for s in sessions if _day(s["started_at"]) < start and (s.get("duration_s") or 0) > 0]
     last_before = {}
     for s in before:
@@ -278,3 +279,32 @@ def podium(sessions: list, n: int = 3) -> list:
         if d > 0:
             totals[s.get("game_id")] = totals.get(s.get("game_id"), 0) + d
     return sorted(totals.items(), key=lambda kv: kv[1], reverse=True)[:n]
+
+
+def past_weeks(sessions: list, weeks: int = 6, today: Optional[dt.date] = None) -> list:
+    """[(sunday, challenges done, total)] for the weeks before this one, most recent first."""
+    start = week_start(today)
+    out = []
+    for k in range(1, weeks + 1):
+        sunday = start - dt.timedelta(weeks=k)
+        res = challenges(sessions, sunday + dt.timedelta(days=6))
+        out.append((sunday, sum(1 for _, v, t in res if v >= t), len(res)))
+    return out
+
+
+# ---------------------------------------------------------------------------------------- year in review
+def year_summary(sessions: list, year: int) -> dict:
+    """Your year: total time, sessions, days played, top game, busiest month, longest session, best streak."""
+    ys = [s for s in sessions if (s.get("duration_s") or 0) > 0 and _day(s["started_at"]).year == year]
+    if not ys:
+        return {"total": 0}
+    per_game, per_month = {}, {}
+    for s in ys:
+        per_game[s.get("game_id")] = per_game.get(s.get("game_id"), 0) + s["duration_s"]
+        m = _day(s["started_at"]).month
+        per_month[m] = per_month.get(m, 0) + s["duration_s"]
+    top = max(per_game, key=per_game.get)
+    return {"total": sum(s["duration_s"] for s in ys), "sessions": len(ys), "days": len(played_days(ys)),
+            "games": len(per_game), "top_game": top, "top_secs": per_game[top],
+            "month": max(per_month, key=per_month.get), "longest": max(s["duration_s"] for s in ys),
+            "streak": best_streak(ys)}

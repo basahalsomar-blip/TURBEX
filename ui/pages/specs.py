@@ -134,6 +134,36 @@ class SpecsPage(QScrollArea):
         self.score_card.hide()
         v.addWidget(self.score_card)
 
+        # live usage: CPU, RAM, main drive (updates every second while this page is open)
+        from PySide6.QtCore import QTimer
+        from PySide6.QtWidgets import QProgressBar
+        live = QFrame()
+        live.setObjectName("Card")
+        ll = QHBoxLayout(live)
+        ll.setContentsMargins(20, 14, 20, 14)
+        ll.setSpacing(18)
+        self.live_bars = {}
+        for key, icon in (("cpu", "⚙"), ("ram", "▤"), ("disk", "🖴")):
+            col = QVBoxLayout()
+            col.setSpacing(4)
+            lab = QLabel(f"{icon}  {tr('live_' + key)}")
+            lab.setObjectName("Muted")
+            val = QLabel("—")
+            val.setObjectName("LiveVal")
+            bar = QProgressBar()
+            bar.setObjectName("LiveBar")
+            bar.setRange(0, 100)
+            bar.setTextVisible(False)
+            bar.setFixedHeight(8)
+            for w in (lab, val, bar):
+                col.addWidget(w)
+            ll.addLayout(col, 1)
+            self.live_bars[key] = (val, bar)
+        v.addWidget(live)
+        self.live_timer = QTimer(self)
+        self.live_timer.setInterval(1000)
+        self.live_timer.timeout.connect(self._live_tick)
+
         self.status = QLabel(tr("specs_loading"))
         self.status.setObjectName("Muted")
         v.addWidget(self.status)
@@ -158,8 +188,34 @@ class SpecsPage(QScrollArea):
 
     def showEvent(self, e):
         super().showEvent(e)
+        self.live_timer.start()
+        self._live_tick()
         if self.specs is None and not self.loading:
             self.load()
+
+    def hideEvent(self, e):
+        super().hideEvent(e)
+        self.live_timer.stop()
+
+    def _live_tick(self):
+        try:
+            import os
+            import psutil
+            cpu = psutil.cpu_percent(interval=None)
+            mem = psutil.virtual_memory()
+            disk = psutil.disk_usage(os.environ.get("SystemDrive", "C:") + "\\" if os.name == "nt" else "/")
+        except Exception:
+            return
+        fb = sysinfo.fmt_bytes
+        for key, pct, text in (("cpu", cpu, f"{cpu:.0f}%"),
+                               ("ram", mem.percent, f"{mem.percent:.0f}%  ·  {fb(mem.used)} / {fb(mem.total)}"),
+                               ("disk", disk.percent, tr("live_free", f=fb(disk.free)))):
+            val, bar = self.live_bars[key]
+            val.setText(text)
+            bar.setValue(int(pct))
+            bar.setProperty("level", "high" if pct >= 85 else ("mid" if pct >= 60 else "low"))
+            bar.style().unpolish(bar)
+            bar.style().polish(bar)
 
     def load(self):
         from ui.controller import Worker
