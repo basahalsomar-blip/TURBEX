@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QHeaderView, Q
                                QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from app.i18n import is_rtl, language, relative_time, tr
-from gamestats import stats
+from gamestats import fun, stats
 from ui.widgets.common import StatTile, h_label
 
 
@@ -105,6 +105,24 @@ class StatsPage(QScrollArea):
             tiles.addWidget(t)
         v.addLayout(tiles)
 
+        # achievements
+        acard = QFrame()
+        acard.setObjectName("Card")
+        al = QVBoxLayout(acard)
+        al.setContentsMargins(20, 16, 20, 16)
+        ahead = QHBoxLayout()
+        ahead.addWidget(h_label("🏆  " + tr("achievements")))
+        ahead.addStretch(1)
+        self.ach_count = QLabel()
+        self.ach_count.setObjectName("Muted")
+        ahead.addWidget(self.ach_count)
+        al.addLayout(ahead)
+        from PySide6.QtWidgets import QGridLayout
+        self.ach_grid = QGridLayout()
+        self.ach_grid.setSpacing(10)
+        al.addLayout(self.ach_grid)
+        v.addWidget(acard)
+
         card = QFrame()
         card.setObjectName("Card")
         cl = QVBoxLayout(card)
@@ -187,3 +205,43 @@ class StatsPage(QScrollArea):
                 self.table.setItem(i, j, it)
         self.table.setVisible(bool(rows))
         self.empty.setVisible(not rows)
+        self.refresh_badges()
+
+    def refresh_badges(self):
+        try:
+            sess = self.ctl.db.sessions()
+        except Exception:
+            sess = []
+        badges = fun.achievements(self.ctl.games, sess)
+        while self.ach_grid.count():
+            w = self.ach_grid.takeAt(0).widget()
+            if w is not None:
+                w.deleteLater()
+        for i, b in enumerate(badges):
+            self.ach_grid.addWidget(badge_widget(b), i // 4, i % 4)
+        self.ach_count.setText(tr("ach_count", n=sum(b.done for b in badges), total=len(badges)))
+
+
+def badge_widget(b) -> QFrame:
+    """One achievement: bright when unlocked, faded with progress when not."""
+    f = QFrame()
+    f.setObjectName("AchBadge")
+    f.setProperty("done", "true" if b.done else "false")
+    h = QHBoxLayout(f)
+    h.setContentsMargins(12, 10, 12, 10)
+    h.setSpacing(10)
+    icon = QLabel(b.icon if b.done else "🔒")
+    icon.setObjectName("BadgeIcon")
+    h.addWidget(icon)
+    tv = QVBoxLayout()
+    tv.setSpacing(0)
+    title = QLabel(tr("ach_" + b.key))
+    title.setObjectName("BadgeTitle")
+    desc = QLabel(tr("ach_" + b.key + "_d") + ("" if b.done or not b.progress else f"   ({b.progress})"))
+    desc.setObjectName("Small")
+    desc.setWordWrap(True)
+    tv.addWidget(title)
+    tv.addWidget(desc)
+    h.addLayout(tv, 1)
+    f.setToolTip(tr("ach_" + b.key + "_d"))
+    return f

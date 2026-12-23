@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QSlider, QStackedLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QPushButton, QSlider, QStackedLayout, QVBoxLayout, QWidget
 
 from app.i18n import tr
 from core.search import SearchIndex
@@ -49,6 +49,13 @@ class LibraryPage(QWidget):
             w.currentIndexChanged.connect(self.apply)
             bar.addWidget(w)
         bar.addWidget(self.size)
+        rnd = QPushButton("🎲")
+        rnd.setObjectName("IconBtn")
+        rnd.setFixedSize(38, 38)
+        rnd.setToolTip(tr("random_game_tip"))
+        rnd.setCursor(Qt.CursorShape.PointingHandCursor)
+        rnd.clicked.connect(self.random_game)
+        bar.addWidget(rnd)
         v.addLayout(bar)
 
         self.stack = QStackedLayout()
@@ -68,6 +75,15 @@ class LibraryPage(QWidget):
         ctl.covers_changed.connect(self.grid.model_.refresh_game)
         ctl.running_changed.connect(self._running)
         self.refresh_filters()
+
+    def random_game(self):
+        """Open a random installed game (ones not played lately are more likely)."""
+        from gamestats import fun
+        g = fun.pick_random(self.ctl.games)
+        if g is None:
+            self.ctl.toast.emit(tr("random_none"), "info")
+            return
+        self.open_game.emit(g.id)
 
     def _running(self, gid, on):
         (self.grid.model_.running.add if on else self.grid.model_.running.discard)(gid)

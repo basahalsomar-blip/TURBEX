@@ -1,0 +1,64 @@
+"""Streak, today's time, achievements and the random game pick."""
+import datetime as dt
+import random
+import time
+from types import SimpleNamespace
+
+from app.i18n import S
+from gamestats import fun
+
+TODAY = dt.date(2026, 12, 23)
+
+
+def sess(day, hour=20, dur=3600, gid=1):
+    ts = int(time.mktime(dt.datetime.combine(day, dt.time(hour)).timetuple()))
+    return {"started_at": ts, "duration_s": dur, "game_id": gid}
+
+
+def game(gid, installed=True, hidden=False, last=None, secs=0, plats=("steam",)):
+    return SimpleNamespace(id=gid, installed=installed, hidden=hidden, last_played=last, tracked_seconds=secs,
+                           platforms=list(plats))
+
+
+def test_streak_and_today():
+    d = lambda n: TODAY - dt.timedelta(days=n)
+    s = [sess(d(0)), sess(d(1)), sess(d(2)), sess(d(4)), sess(d(3), dur=0)]
+    assert fun.streak(s, TODAY) == 3                     # day 3 had 0 seconds: breaks it
+    assert fun.streak(s[1:], TODAY) == 2                 # not played today yet: streak kept from yesterday
+    assert fun.streak([sess(d(3))], TODAY) == 0
+    assert fun.best_streak([sess(d(n)) for n in (9, 8, 7, 6, 2, 1)]) == 4
+    assert fun.today_seconds([sess(d(0), dur=600), sess(d(0), dur=60), sess(d(1))], TODAY) == 660
+
+
+def test_achievements():
+    games = [game(i, secs=11 * 3600 if i == 0 else 0, plats=("steam", "epic", "xbox")[i % 3:i % 3 + 1])
+             for i in range(30)]
+    s = [sess(TODAY, hour=1, dur=4 * 3600, gid=0)] + [sess(TODAY - dt.timedelta(days=n), gid=n) for n in range(1, 8)]
+    got = {b.key: b.done for b in fun.achievements(games, s)}
+    assert got["first"] and got["collector"] and not got["hoarder"] and got["explorer"]
+    assert got["marathon"] and got["loyal"] and got["night_owl"] and not got["early_bird"]
+    assert got["streak3"] and got["streak7"] and not got["variety"] and not got["veteran"]
+    empty = fun.achievements([], [])
+    assert not any(b.done for b in empty) and len(empty) == 12
+    assert [b for b in empty if b.key == "collector"][0].progress == "0 / 25"
+    for b in empty:
+        assert "ach_" + b.key in S and "ach_" + b.key + "_d" in S
+
+
+def test_pick_random():
+    games = [game(1, last=100), game(2, installed=False), game(3, hidden=True), game(4, last=None)]
+    rng = random.Random(1)
+    picks = {fun.pick_random(games, rng).id for _ in range(50)}
+    assert picks <= {1, 4} and picks == {1, 4}
+    assert fun.pick_random(games, rng, exclude=1).id == 4
+    assert fun.pick_random([game(1)], rng, exclude=1).id == 1     # only one game: still picked
+    assert fun.pick_random([game(2, installed=False)], rng) is None
+
+
+def test_badge_widget():
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from ui.pages.stats import badge_widget
+    w = badge_widget(fun.Badge("marathon", "⏱", False, "1.0 / 3.0 h"))
+    assert w.property("done") == "false"
+    w.deleteLater()

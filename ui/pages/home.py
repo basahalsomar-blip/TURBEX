@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QProgressBar, QPushB
                                QVBoxLayout, QWidget)
 
 from app.i18n import is_rtl, language, relative_time, tr
+from gamestats import fun
 from gamestats.stats import fmt_duration
 from integrations import catalog
 from ui.widgets.common import HeroBanner, h_label
@@ -241,8 +242,15 @@ class HomePage(QScrollArea):
         self.hero_details.clicked.connect(lambda: self.hero_game and self.open_game.emit(self.hero_game))
         self.hero_add = QPushButton(tr("add_game"))
         self.hero_add.setObjectName("Glass")
+        self.hero_random = QPushButton("🎲  " + tr("random_game"))
+        self.hero_random.setObjectName("Glass")
+        self.hero_random.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.hero_random.setToolTip(tr("random_game_tip"))
+        self.hero_random.clicked.connect(self.random_game)
+        self.random_pick = None
         br.addWidget(self.hero_play)
         br.addWidget(self.hero_details)
+        br.addWidget(self.hero_random)
         br.addWidget(self.hero_add)
         br.addStretch(1)
         hl.addLayout(br)
@@ -372,7 +380,20 @@ class HomePage(QScrollArea):
         now = datetime.datetime.now()
         part = "morning" if 5 <= now.hour < 12 else ("afternoon" if 12 <= now.hour < 17 else "evening")
         self.greet.setText(tr("greet_" + part))
-        self.greet_sub.setText(tr("greet_sub", date=now.strftime("%Y-%m-%d")))
+        sub = tr("greet_sub", date=now.strftime("%Y-%m-%d"))
+        db = getattr(self.ctl, "db", None)
+        if db is not None:
+            try:
+                sess = db.sessions(since=int(now.timestamp()) - 400 * 86400)
+            except Exception:
+                sess = []
+            days = fun.streak(sess)
+            today = fun.today_seconds(sess)
+            if days >= 2:
+                sub += "   ·   🔥 " + tr("streak_days", n=days)
+            if today:
+                sub += "   ·   ⏱ " + tr("today_played", t=fmt_duration(today, language()))
+        self.greet_sub.setText(sub)
 
     def _tick(self):
         try:
@@ -399,6 +420,7 @@ class HomePage(QScrollArea):
 
     def refresh(self):
         games = self.ctl.games
+        self._greet()
         lang = language()
         self.t_total.set(str(len(games)))
         self.t_inst.set(str(sum(1 for g in games if g.installed)))
@@ -425,6 +447,10 @@ class HomePage(QScrollArea):
         games = self.ctl.games
         recent = sorted([g for g in games if g.last_played and g.installed], key=lambda g: g.last_played, reverse=True)
         g = recent[0] if recent else None
+        picked = next((x for x in games if x.id == self.random_pick), None) if self.random_pick else None
+        if picked is not None:
+            g = picked
+        self.hero_random.setVisible(any(x.installed for x in games))
         if g is None and games:
             inst = sorted([x for x in games if x.installed], key=lambda x: x.added_at, reverse=True)
             g = inst[0] if inst else None
@@ -450,7 +476,10 @@ class HomePage(QScrollArea):
             return
         self.hero_game = g.id
         self.hero.set_image(g.hero_path or g.cover_path, g.title)
-        self.hero_kicker.setText(tr("continue_playing").upper() if g.last_played else tr("welcome"))
+        if picked is not None:
+            self.hero_kicker.setText("🎲  " + tr("random_pick_kicker"))
+        else:
+            self.hero_kicker.setText(tr("continue_playing").upper() if g.last_played else tr("welcome"))
         self.hero_title.setText(g.title)
         plats = " · ".join(dict.fromkeys(catalog.display_name(s) for s in g.platforms))
         meta = plats
@@ -464,6 +493,14 @@ class HomePage(QScrollArea):
         self.hero_play.setProperty("state", "running" if running else "")
         self.hero_play.style().unpolish(self.hero_play)
         self.hero_play.style().polish(self.hero_play)
+
+    def random_game(self):
+        """No idea what to play? Put a random installed game in the big banner."""
+        g = fun.pick_random(self.ctl.games, exclude=self.hero_game)
+        if g is None:
+            return
+        self.random_pick = g.id
+        self.refresh_hero()
 
     def _hero_primary(self):
         if self.hero_game:
