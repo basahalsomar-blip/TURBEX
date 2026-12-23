@@ -154,6 +154,11 @@ class GamersPage(QScrollArea):
         head.addLayout(tl, 1)
         self.reload_btn = QPushButton("⟳  " + tr("prog_check"))
         self.reload_btn.clicked.connect(self.load)
+        arena_btn = QPushButton("🎯  " + tr("arena_open"))
+        arena_btn.setObjectName("Primary")
+        arena_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        arena_btn.clicked.connect(self._open_arena)
+        head.addWidget(arena_btn)
         head.addWidget(self.reload_btn)
         v.addLayout(head)
 
@@ -199,6 +204,10 @@ class GamersPage(QScrollArea):
         self._counts()
 
     # ------------------------------------------------------------------ data
+    def _open_arena(self):
+        from ui.arena import open_arena
+        open_arena(self.ctl, self.window())
+
     def showEvent(self, e):
         super().showEvent(e)
         if not self.loaded:

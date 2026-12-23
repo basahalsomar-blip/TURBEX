@@ -90,6 +90,13 @@ QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}
 #ToolTitle {{ font-size: 11pt; font-weight: 800; }}
 QPushButton#IconBtn {{ padding: 0; font-size: 13pt; border-radius: 19px; }}
 #LockOverlay {{ background: {p.bg}; }}
+#ArenaCard {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 18px; }}
+#ArenaCard:hover {{ border: 1px solid {p.accent}; }}
+#ArenaIcon {{ font-size: 42pt; background: transparent; }}
+#ArenaRecord {{ color: {p.accent}; font-weight: 800; background: transparent; }}
+#ArenaRankEmoji {{ font-size: 72pt; background: transparent; }}
+#ArenaLines {{ font-size: 13pt; color: {p.text}; background: transparent; }}
+#ArenaNewRecord {{ font-size: 15pt; font-weight: 900; color: #f5c542; background: transparent; }}
 #Mission {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 14px; }}
 #MedalRow {{ font-size: 13pt; font-weight: 800; background: transparent; }}
 QPushButton#MemoryBar {{ background: {acc_soft}; border: 1px solid {soft(p.accent, 0.45)}; border-radius: 12px; padding: 10px 16px; font-weight: 700; color: {p.text}; text-align: left; }}
