@@ -215,3 +215,35 @@ def player_level(seconds: float) -> tuple:
     lvl = int((hours / 2) ** 0.5) + 1
     start, nxt = 2 * (lvl - 1) ** 2, 2 * lvl ** 2
     return lvl, min(1.0, max(0.0, (hours - start) / (nxt - start)))
+
+
+# ---------------------------------------------------------------------------------------- weekly challenges
+CHALLENGES = (("days", 4), ("variety", 3), ("hours", 5 * 3600), ("marathon", 1), ("comeback", 1), ("weekend", 2))
+
+
+def week_start(today: Optional[dt.date] = None) -> dt.date:
+    """Weeks start on Sunday."""
+    today = today or dt.date.today()
+    return today - dt.timedelta(days=(today.weekday() + 1) % 7)
+
+
+def challenges(sessions: list, today: Optional[dt.date] = None) -> list:
+    """[(key, value, target)] for this week (Sunday..today). Value is capped at target."""
+    start = week_start(today)
+    week = [s for s in sessions if _day(s["started_at"]) >= start and (s.get("duration_s") or 0) > 0]
+    before = [s for s in sessions if _day(s["started_at"]) < start and (s.get("duration_s") or 0) > 0]
+    last_before = {}
+    for s in before:
+        g = s.get("game_id")
+        last_before[g] = max(last_before.get(g, dt.date.min), _day(s["started_at"]))
+    comeback = any(g in last_before and (start - last_before[g]).days >= 30
+                   for g in {s.get("game_id") for s in week})
+    value = {
+        "days": len({_day(s["started_at"]) for s in week}),
+        "variety": len({s.get("game_id") for s in week}),
+        "hours": sum(s["duration_s"] for s in week),
+        "marathon": 1 if any(s["duration_s"] >= 3600 for s in week) else 0,
+        "comeback": 1 if comeback else 0,
+        "weekend": len({_day(s["started_at"]).weekday() for s in week} & {4, 5}),   # Friday, Saturday
+    }
+    return [(k, min(value[k], t), t) for k, t in CHALLENGES]

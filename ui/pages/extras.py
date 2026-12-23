@@ -4,10 +4,10 @@ from __future__ import annotations
 import math
 import random
 
-from PySide6.QtCore import QEasingCurve, QPointF, QRectF, Qt, QUrl, QVariantAnimation, Signal
+from PySide6.QtCore import QEasingCurve, QPointF, QRectF, Qt, QTimer, QUrl, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QPainter, QPainterPath, QPen, QPolygonF
-from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+                               QProgressBar, QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
 from app.i18n import tr
 from core import wishlist
@@ -318,3 +318,246 @@ class WishlistPage(QScrollArea):
     def _remove(self, name):
         self.items = wishlist.remove(self.items, name)
         self._save()
+
+
+# ============================================================================== weekly challenges
+class ChallengesPage(QScrollArea):
+    def __init__(self, ctl, parent=None):
+        super().__init__(parent)
+        self.ctl = ctl
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        body = QWidget()
+        self.setWidget(body)
+        v = QVBoxLayout(body)
+        v.setContentsMargins(32, 8, 32, 24)
+        v.setSpacing(12)
+        v.addWidget(h_label("🎯  " + tr("wc_title"), "H1"))
+        self.sub = QLabel()
+        self.sub.setObjectName("Muted")
+        self.sub.setWordWrap(True)
+        v.addWidget(self.sub)
+        self.total = QProgressBar()
+        self.total.setObjectName("ChTotal")
+        self.total.setTextVisible(False)
+        self.total.setFixedHeight(10)
+        v.addWidget(self.total)
+        self.grid = QGridLayout()
+        self.grid.setSpacing(12)
+        v.addLayout(self.grid)
+        v.addStretch(1)
+        ctl.library_changed.connect(self.refresh)
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self.refresh()
+
+    def refresh(self):
+        import datetime as dt
+        from gamestats import fun
+        try:
+            sess = self.ctl.db.sessions()
+        except Exception:
+            sess = []
+        items = fun.challenges(sess)
+        done = sum(1 for _, val, t in items if val >= t)
+        end = fun.week_start() + dt.timedelta(days=7)
+        left = (end - dt.date.today()).days
+        self.sub.setText(tr("wc_sub", done=done, n=len(items), d=left))
+        self.total.setRange(0, len(items))
+        self.total.setValue(done)
+        while self.grid.count():
+            it = self.grid.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        for i, (key, val, target) in enumerate(items):
+            self.grid.addWidget(self._card(key, val, target), i // 2, i % 2)
+
+    def _card(self, key, val, target) -> QWidget:
+        from gamestats.stats import fmt_duration
+        from app.i18n import language
+        ok = val >= target
+        card = QFrame()
+        card.setObjectName("ChCard")
+        card.setProperty("done", "true" if ok else "false")
+        h = QHBoxLayout(card)
+        h.setContentsMargins(16, 14, 16, 14)
+        h.setSpacing(14)
+        icon = QLabel({"days": "📅", "variety": "🎲", "hours": "⏱", "marathon": "🏃", "comeback": "🔁",
+                       "weekend": "🎉"}[key])
+        icon.setObjectName("ChIcon")
+        h.addWidget(icon)
+        tv = QVBoxLayout()
+        tv.setSpacing(4)
+        t = QLabel(("✅  " if ok else "") + tr("wc_" + key))
+        t.setObjectName("H2")
+        d = QLabel(tr("wc_" + key + "_d"))
+        d.setObjectName("Muted")
+        d.setWordWrap(True)
+        bar = QProgressBar()
+        bar.setObjectName("ChBar")
+        bar.setTextVisible(False)
+        bar.setFixedHeight(6)
+        bar.setRange(0, target)
+        bar.setValue(val)
+        if key == "hours":
+            prog = f"{fmt_duration(val, language()) if val else '0'} / {fmt_duration(target, language())}"
+        else:
+            prog = f"{val} / {target}"
+        p = QLabel(prog)
+        p.setObjectName("Small")
+        for w in (t, d, bar, p):
+            tv.addWidget(w)
+        h.addLayout(tv, 1)
+        return card
+
+
+# ============================================================================== break timer
+class BreakTimerPage(QScrollArea):
+    PRESETS = (30, 45, 60, 90, 120)
+
+    def __init__(self, ctl, parent=None):
+        super().__init__(parent)
+        self.ctl = ctl
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        body = QWidget()
+        self.setWidget(body)
+        v = QVBoxLayout(body)
+        v.setContentsMargins(32, 8, 32, 24)
+        v.setSpacing(12)
+        v.addWidget(h_label("⏰  " + tr("bt_title"), "H1"))
+        sub = QLabel(tr("bt_sub"))
+        sub.setObjectName("Muted")
+        sub.setWordWrap(True)
+        v.addWidget(sub)
+        card = QFrame()
+        card.setObjectName("ScoreCard")
+        cv = QVBoxLayout(card)
+        cv.setContentsMargins(24, 22, 24, 22)
+        cv.setSpacing(12)
+        self.clock = QLabel("00:00")
+        self.clock.setObjectName("TimerClock")
+        self.clock.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        cv.addWidget(self.clock)
+        self.state = QLabel(tr("bt_idle"))
+        self.state.setObjectName("Muted")
+        self.state.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        cv.addWidget(self.state)
+        presets = QHBoxLayout()
+        presets.addStretch(1)
+        self.minutes = int(self._get("break_minutes", 60) or 60)
+        self.preset_btns = []
+        for m in self.PRESETS:
+            b = QPushButton(tr("bt_min", n=m))
+            b.setCheckable(True)
+            b.setChecked(m == self.minutes)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _=False, m=m: self._set_minutes(m))
+            self.preset_btns.append((m, b))
+            presets.addWidget(b)
+        presets.addStretch(1)
+        cv.addLayout(presets)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        self.start_btn = QPushButton("▶  " + tr("bt_start"))
+        self.start_btn.setObjectName("Primary")
+        self.start_btn.clicked.connect(self.toggle)
+        self.reset_btn = QPushButton("↺  " + tr("bt_reset"))
+        self.reset_btn.clicked.connect(self.reset)
+        for b in (self.start_btn, self.reset_btn):
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            row.addWidget(b)
+        row.addStretch(1)
+        cv.addLayout(row)
+        v.addWidget(card)
+        self.auto = QCheckBox(tr("bt_auto"))
+        self.auto.setChecked(bool(self._get("break_auto", False)))
+        self.auto.toggled.connect(lambda on: self.ctl.settings.set("break_auto", bool(on)))
+        v.addWidget(self.auto)
+        tips = QLabel(tr("bt_tips"))
+        tips.setObjectName("Notice")
+        tips.setWordWrap(True)
+        tips.setContentsMargins(16, 12, 16, 12)
+        v.addWidget(tips)
+        v.addStretch(1)
+        self.left = self.minutes * 60
+        self.running = False
+        self.tick = QTimer(self)
+        self.tick.setInterval(1000)
+        self.tick.timeout.connect(self._tick)
+        self._show()
+        sig = getattr(ctl, "running_changed", None)
+        if sig is not None:
+            sig.connect(self._game_running)
+
+    def _get(self, key, default):
+        try:
+            val = self.ctl.settings.get(key)
+        except Exception:
+            val = None
+        return default if val in (None, "") else val
+
+    def _set_minutes(self, m):
+        self.minutes = m
+        self.ctl.settings.set("break_minutes", m)
+        for mm, b in self.preset_btns:
+            b.setChecked(mm == m)
+        if not self.running:
+            self.left = m * 60
+            self._show()
+
+    def _show(self):
+        mm, ss = divmod(max(0, self.left), 60)
+        hh, mm = divmod(mm, 60)
+        self.clock.setText(f"{hh}:{mm:02d}:{ss:02d}" if hh else f"{mm:02d}:{ss:02d}")
+        self.start_btn.setText(("⏸  " + tr("bt_pause")) if self.running else ("▶  " + tr("bt_start")))
+        if self.running:
+            self.state.setText(tr("bt_running"))
+
+    def toggle(self):
+        if self.running:
+            self.running = False
+            self.tick.stop()
+            self.state.setText(tr("bt_paused"))
+        else:
+            if self.left <= 0:
+                self.left = self.minutes * 60
+            self.running = True
+            self.tick.start()
+        self._show()
+
+    def reset(self):
+        self.running = False
+        self.tick.stop()
+        self.left = self.minutes * 60
+        self.state.setText(tr("bt_idle"))
+        self._show()
+
+    def _tick(self):
+        self.left -= 1
+        if self.left <= 0:
+            self.left = 0
+            self.running = False
+            self.tick.stop()
+            self._ring()
+        self._show()
+
+    def _ring(self):
+        self.state.setText("☕  " + tr("bt_done"))
+        self.ctl.toast.emit("☕  " + tr("bt_done"), "info")
+        try:
+            from PySide6.QtWidgets import QApplication
+            QApplication.beep()
+            win = self.window()
+            QApplication.alert(win, 0)
+            tray = getattr(win, "tray", None)
+            if tray is not None:
+                tray.showMessage("TURBEX", tr("bt_done"))
+        except Exception:
+            pass
+
+    def _game_running(self, _gid, running):
+        if running and self.auto.isChecked() and not self.running:
+            self.left = self.minutes * 60
+            self.toggle()

@@ -74,3 +74,38 @@ def test_pages_build():
     assert wishlist.load(ctl.settings)[0]["done"]
     for k in ("nav_wheel", "nav_wish", "wheel_result", "wish_count", "wish_prio_high", "wish_search"):
         assert k in S
+
+
+def test_challenges_and_timer_pages():
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from PySide6.QtCore import QObject, Signal
+    from ui.pages.extras import BreakTimerPage, ChallengesPage
+
+    class Ctl(QObject):
+        toast = Signal(str, str)
+        library_changed = Signal()
+        running_changed = Signal(int, bool)
+
+    ctl = Ctl()
+    ctl.settings = FakeSettings()
+    ctl.db = SimpleNamespace(sessions=lambda **k: [])
+    ch = ChallengesPage(ctl)
+    ch.refresh()
+    assert ch.grid.count() == 6
+    t = BreakTimerPage(ctl)
+    t._set_minutes(30)
+    assert t.left == 1800 and ctl.settings["break_minutes"] == 30
+    t.toggle()
+    assert t.running
+    t.left = 1
+    t._tick()
+    assert not t.running and t.left == 0
+    t.reset()
+    assert t.left == 1800
+    t.auto.setChecked(True)
+    ctl.running_changed.emit(5, True)
+    assert t.running and ctl.settings["break_auto"] is True
+    t.reset()
+    for k in ("nav_challenges", "nav_break", "bt_done", "bt_auto", "wc_sub"):
+        assert k in S

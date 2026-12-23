@@ -90,6 +90,12 @@ QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}
 #ToolTitle {{ font-size: 11pt; font-weight: 800; }}
 QPushButton#IconBtn {{ padding: 0; font-size: 13pt; border-radius: 19px; }}
 #LockOverlay {{ background: {p.bg}; }}
+#ChCard {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 14px; }}
+#ChCard[done="true"] {{ border: 1px solid #22c55e; background: {_mix(p.surface, "#22c55e", 0.10)}; }}
+#ChIcon {{ font-size: 24pt; background: transparent; }}
+QProgressBar#ChBar, QProgressBar#ChTotal {{ background: {p.surface2}; border: none; border-radius: 3px; }}
+QProgressBar#ChBar::chunk, QProgressBar#ChTotal::chunk {{ background: {acc_grad}; border-radius: 3px; }}
+#TimerClock {{ font-size: 54pt; font-weight: 900; color: {p.text}; background: transparent; }}
 #NavCount {{ background: {p.surface2}; color: {p.muted}; border-radius: 8px; padding: 1px 7px; font-size: 8pt; font-weight: 700; }}
 #NavCount[hot="true"] {{ background: #e5484d; color: white; }}
 QPushButton#PlayerCard {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 12px; min-height: 56px; }}

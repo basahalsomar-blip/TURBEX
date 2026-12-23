@@ -15,7 +15,7 @@ from themes.theme import make_palette
 from ui.command_palette import CommandPalette
 from ui.dialogs.dialogs import AddGameDialog
 from ui.pages.details import DetailsPage
-from ui.pages.extras import WheelPage, WishlistPage
+from ui.pages.extras import BreakTimerPage, ChallengesPage, WheelPage, WishlistPage
 from ui.pages.build import BuildPage
 from ui.pages.chat import ChatPage
 from ui.pages.gamers import GamersPage
@@ -102,12 +102,12 @@ class MainWindow(QMainWindow):
         self.nav_counts = {}
         # button id == page index in the stack (see the page list below)
         NAV = {"nav_home": (0, "🏠"), "nav_library": (1, "📚"), "nav_stats": (2, "📊"), "nav_chat": (3, "💬"),
-               "nav_protect": (4, "🛡"), "nav_specs": (5, "🖥"), "nav_programs": (6, "📦"), "nav_gamers": (7, "🎮"), "nav_build": (8, "🧩"), "nav_people": (13, "👥"), "nav_wheel": (14, "🎡"), "nav_wish": (15, "📝"),
+               "nav_protect": (4, "🛡"), "nav_specs": (5, "🖥"), "nav_programs": (6, "📦"), "nav_gamers": (7, "🎮"), "nav_build": (8, "🧩"), "nav_people": (13, "👥"), "nav_wheel": (14, "🎡"), "nav_wish": (15, "📝"), "nav_challenges": (16, "🎯"), "nav_break": (17, "⏰"),
                "nav_update": (9, "⬆")}
         self.PAGE = {"chat": 3, "protection": 4, "specs": 5, "programs": 6, "gamers": 7, "build": 8, "update": 9,
                      "settings": 10,
                      "performance": 11,     # hidden page: right-click the window's close (X) button
-                     "people": 13, "wheel": 14, "wishlist": 15}          # owner / honor only (Ctrl+Shift+O opens it for the owner's first sign-in)
+                     "people": 13, "wheel": 14, "wishlist": 15, "challenges": 16, "break": 17}          # owner / honor only (Ctrl+Shift+O opens it for the owner's first sign-in)
 
         def nav_button(key):
             idx, icon = NAV[key]
@@ -129,7 +129,7 @@ class MainWindow(QMainWindow):
             self.nav_counts[key] = cnt
             return b
 
-        for section, keys in (("nav_sec_play", ("nav_home", "nav_library", "nav_stats", "nav_wheel", "nav_wish", "nav_chat")),
+        for section, keys in (("nav_sec_play", ("nav_home", "nav_library", "nav_stats", "nav_wheel", "nav_wish", "nav_challenges", "nav_break", "nav_chat")),
                               ("nav_sec_tools", ("nav_protect", "nav_specs", "nav_programs", "nav_gamers", "nav_build", "nav_people"))):
             lab = QLabel(tr(section))
             lab.setObjectName("SectionLabel")
@@ -256,10 +256,12 @@ class MainWindow(QMainWindow):
         self.people = PeoplePage(ctl, self.mod)
         self.wheel = WheelPage(ctl, pal_fn)
         self.wish = WishlistPage(ctl)
+        self.challenges = ChallengesPage(ctl)
+        self.break_timer = BreakTimerPage(ctl)
         # order == nav button ids / self.PAGE
         for p in (self.home, self.library, self.stats, self.chat, self.protection, self.specs, self.programs,
                   self.gamers, self.build, self.update_page, self.settings_page, self.performance, self.details,
-                  self.people, self.wheel, self.wish):
+                  self.people, self.wheel, self.wish, self.challenges, self.break_timer):
             self.stack.addWidget(p)
         # owner announcement bar (hidden until there is one)
         self.news_bar = QFrame()
@@ -362,6 +364,8 @@ class MainWindow(QMainWindow):
             sess = self.ctl.db.sessions()
         except Exception:
             sess = []
+        ch = fun.challenges(sess)
+        self._set_count("nav_challenges", f"{sum(1 for _, a, t in ch if a >= t)}/{len(ch)}")
         total = sum(int(s.get("duration_s") or 0) for s in sess)
         lvl, prog = fun.player_level(total)
         streak = fun.streak(sess) if sess else 0

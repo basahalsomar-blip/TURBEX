@@ -131,3 +131,20 @@ def test_player_level():
     assert fun.player_level(162 * 3600)[0] == 10
     for k in ("player_default", "player_level", "player_tip", "player_tip_n"):
         assert k in S
+
+
+def test_weekly_challenges():
+    sun = fun.week_start(TODAY)
+    assert sun.weekday() == 6 and 0 <= (TODAY - sun).days < 7
+    assert all(v == 0 for _, v, _ in fun.challenges([], TODAY))
+    fri = sun + dt.timedelta(days=5)
+    sat = sun + dt.timedelta(days=6)
+    sessions = [sess(sun, dur=4000, gid=1), sess(sun + dt.timedelta(days=1), dur=3000, gid=2),
+                sess(fri, dur=6000, gid=3), sess(sat, dur=6000, gid=1),
+                sess(sun - dt.timedelta(days=40), dur=100, gid=3)]         # game 3 last played 40 days before
+    got = {k: (v, t) for k, v, t in fun.challenges(sessions, sat)}
+    assert got["days"] == (4, 4) and got["variety"] == (3, 3)
+    assert got["hours"] == (5 * 3600, 5 * 3600)                             # capped at the target
+    assert got["marathon"] == (1, 1) and got["comeback"] == (1, 1) and got["weekend"] == (2, 2)
+    for k, _ in fun.CHALLENGES:
+        assert "wc_" + k in S and "wc_" + k + "_d" in S
