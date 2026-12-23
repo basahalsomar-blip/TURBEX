@@ -210,6 +210,49 @@ class ProtectionPage(QScrollArea):
         th.addWidget(nxt)
         v.addWidget(tip)
 
+        # gamer account safety checklist
+        from PySide6.QtWidgets import QCheckBox, QProgressBar
+        from core import tune
+        acc = QFrame()
+        acc.setObjectName("Card")
+        al = QVBoxLayout(acc)
+        al.setContentsMargins(20, 16, 20, 16)
+        al.setSpacing(8)
+        ah = QHBoxLayout()
+        ah.addWidget(h_label("🔐  " + tr("acc_title")))
+        ah.addStretch(1)
+        self.acc_score = QLabel()
+        self.acc_score.setObjectName("H2")
+        ah.addWidget(self.acc_score)
+        al.addLayout(ah)
+        self.acc_bar = QProgressBar()
+        self.acc_bar.setObjectName("LiveBar")
+        self.acc_bar.setTextVisible(False)
+        self.acc_bar.setFixedHeight(8)
+        al.addWidget(self.acc_bar)
+        ag = QGridLayout()
+        ag.setSpacing(6)
+        self.acc_done = tune.load_checks(ctl.settings)
+        for i, (key, url) in enumerate(tune.ACCOUNT_STEPS):
+            row = QHBoxLayout()
+            cb = QCheckBox(tr("acc_" + key))
+            cb.setChecked(key in self.acc_done)
+            cb.toggled.connect(lambda on, k=key: self._acc_toggle(k, on))
+            row.addWidget(cb, 1)
+            go = QPushButton("↗")
+            go.setObjectName("IconBtn")
+            go.setFixedSize(28, 28)
+            go.setToolTip(tr("acc_open"))
+            go.setCursor(Qt.CursorShape.PointingHandCursor)
+            go.clicked.connect(lambda _=False, u=url: _open(u))
+            row.addWidget(go)
+            w = QWidget()
+            w.setLayout(row)
+            ag.addWidget(w, i // 2, i % 2)
+        al.addLayout(ag)
+        v.addWidget(acc)
+        self._acc_show()
+
         v.addWidget(h_label(tr("sec_checks")))
         self.grid_host = QWidget()
         self.grid = QGridLayout(self.grid_host)
@@ -226,6 +269,21 @@ class ProtectionPage(QScrollArea):
         from core import pc_score
         self.tip_n = self.tip_n % pc_score.TIPS + 1
         self.tip_text.setText(tr("sec_tip_" + str(self.tip_n)))
+
+    def _acc_toggle(self, key, on):
+        from core import tune
+        (self.acc_done.add if on else self.acc_done.discard)(key)
+        tune.save_checks(self.ctl.settings, self.acc_done)
+        self._acc_show()
+
+    def _acc_show(self):
+        from core import tune
+        score = tune.account_score(self.acc_done)
+        self.acc_score.setText(tr("acc_score", p=score))
+        self.acc_bar.setValue(score)
+        self.acc_bar.setProperty("level", "low" if score >= 80 else ("mid" if score >= 40 else "high"))
+        self.acc_bar.style().unpolish(self.acc_bar)
+        self.acc_bar.style().polish(self.acc_bar)
 
     # ------------------------------------------------------------------ loading
     def showEvent(self, e):

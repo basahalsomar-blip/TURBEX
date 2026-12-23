@@ -303,12 +303,20 @@ class WheelPage(QScrollArea):
         self.spin_btn = QPushButton("🎡  " + tr("wheel_spin"))
         self.spin_btn.setObjectName("Primary")
         self.spin_btn.clicked.connect(self.spin)
+        self.mode = QComboBox()
+        for m in WHEEL_MODES:
+            self.mode.addItem(tr("wheel_mode_" + m), m)
+        saved = self.ctl.settings.get("wheel_mode") if self.ctl.settings is not None else None
+        if saved in WHEEL_MODES:
+            self.mode.setCurrentIndex(WHEEL_MODES.index(saved))
+        self.mode.currentIndexChanged.connect(self._mode_changed)
         self.shuffle_btn = QPushButton("🔀  " + tr("wheel_shuffle"))
         self.shuffle_btn.clicked.connect(self.reload)
         self.play_btn = QPushButton("▶  " + tr("play"))
         self.play_btn.clicked.connect(self._play)
         self.info_btn = QPushButton("ℹ  " + tr("details"))
         self.info_btn.clicked.connect(lambda: self.picked and self.open_game.emit(self.picked))
+        row.addWidget(self.mode)
         for b in (self.spin_btn, self.shuffle_btn, self.play_btn, self.info_btn):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             row.addWidget(b)
@@ -333,13 +341,18 @@ class WheelPage(QScrollArea):
             self.reload()
 
     def reload(self):
-        self.wheel.set_items(pick_slices(list(getattr(self.ctl, "games", []) or [])))
+        self.wheel.set_items(pick_slices(wheel_pool(list(getattr(self.ctl, "games", []) or []),
+                                                    self.mode.currentData() or "installed")))
         self._show_history()
         self.picked = None
         self._show_buttons(False)
         enough = len(self.wheel.items) >= 2
         self.spin_btn.setEnabled(enough)
         self.result.setText("" if enough else tr("wheel_need"))
+
+    def _mode_changed(self):
+        self.ctl.settings.set("wheel_mode", self.mode.currentData())
+        self.reload()
 
     def spin(self):
         if len(self.wheel.items) < 2 or self.anim.state() == QVariantAnimation.State.Running:
@@ -1204,3 +1217,19 @@ class FreeGamesPage(QScrollArea):
         for pic in self.findChildren(QLabel, "FreePic"):
             if pic.property("img_url") == url:
                 self._set_pic(pic, pm)
+
+
+WHEEL_MODES = ("installed", "favorites", "forgotten", "never")
+
+
+def wheel_pool(games, mode: str) -> list:
+    """Games that go on the wheel for a mode (installed games only)."""
+    inst = [g for g in games if getattr(g, "installed", False) and not getattr(g, "hidden", False)]
+    if mode == "favorites":
+        return [g for g in inst if getattr(g, "favorite", False)]
+    if mode == "never":
+        return [g for g in inst if not getattr(g, "last_played", None)]
+    if mode == "forgotten":
+        from gamestats import fun
+        return fun.forgotten(inst)[:MAX_SLICES]
+    return inst

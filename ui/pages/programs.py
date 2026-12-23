@@ -66,6 +66,16 @@ class ProgramsPage(QWidget):
         self.biggest.setObjectName("Muted")
         self.biggest.setWordWrap(True)
         v.addWidget(self.biggest)
+        su = QHBoxLayout()
+        self.startup = QLabel(tr("su_loading"))
+        self.startup.setObjectName("Muted")
+        self.startup.setWordWrap(True)
+        su.addWidget(self.startup, 1)
+        sb = QPushButton("🚀  " + tr("su_manage"))
+        sb.setCursor(Qt.CursorShape.PointingHandCursor)
+        sb.clicked.connect(self._open_startup)
+        su.addWidget(sb)
+        v.addLayout(su)
 
         bar = QHBoxLayout()
         bar.setSpacing(8)
@@ -113,7 +123,29 @@ class ProgramsPage(QWidget):
         if not self.loaded:
             self.loaded = True
             self.reload()
+            from core import tune
+            _run(tune.startup_items, done=self._startup_listed, failed=lambda m: self.startup.setText(""))
             self.check_updates()
+
+    def _startup_listed(self, items):
+        names = [i["name"] for i in items]
+        if not names:
+            self.startup.setText("🚀  " + tr("su_none"))
+            return
+        shown = "   ·   ".join(names[:8]) + ("   …" if len(names) > 8 else "")
+        self.startup.setText("🚀  " + tr("su_count", n=len(names)) + "   " + shown)
+        self.startup.setToolTip("\n".join(f"{i['name']}  ({i['exe']})" for i in items))
+
+    def _open_startup(self):
+        import subprocess
+        import sys
+        if sys.platform == "win32":
+            try:
+                subprocess.Popen(["taskmgr.exe", "/0", "/startup"], creationflags=0x08000000)
+            except OSError:
+                from PySide6.QtCore import QUrl
+                from PySide6.QtGui import QDesktopServices
+                QDesktopServices.openUrl(QUrl("ms-settings:startupapps"))
 
     def reload(self):
         self.status.setText(tr("prog_loading"))
