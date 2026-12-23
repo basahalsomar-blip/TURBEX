@@ -20,6 +20,8 @@ ACCOUNT_STEPS = (
 
 
 def load_checks(settings) -> set:
+    if settings is None:
+        return set()
     try:
         v = json.loads(settings.get("account_checks") or "[]")
     except (TypeError, ValueError):
@@ -29,6 +31,8 @@ def load_checks(settings) -> set:
 
 
 def save_checks(settings, done: set):
+    if settings is None:
+        return
     settings.set("account_checks", json.dumps(sorted(done)))
 
 

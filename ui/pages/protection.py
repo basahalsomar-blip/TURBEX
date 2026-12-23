@@ -232,7 +232,7 @@ class ProtectionPage(QScrollArea):
         al.addWidget(self.acc_bar)
         ag = QGridLayout()
         ag.setSpacing(6)
-        self.acc_done = tune.load_checks(ctl.settings)
+        self.acc_done = tune.load_checks(getattr(ctl, "settings", None))
         for i, (key, url) in enumerate(tune.ACCOUNT_STEPS):
             row = QHBoxLayout()
             cb = QCheckBox(tr("acc_" + key))
@@ -273,7 +273,7 @@ class ProtectionPage(QScrollArea):
     def _acc_toggle(self, key, on):
         from core import tune
         (self.acc_done.add if on else self.acc_done.discard)(key)
-        tune.save_checks(self.ctl.settings, self.acc_done)
+        tune.save_checks(getattr(self.ctl, "settings", None), self.acc_done)
         self._acc_show()
 
     def _acc_show(self):
