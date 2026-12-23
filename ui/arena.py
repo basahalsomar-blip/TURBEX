@@ -245,6 +245,120 @@ class ReactionArena(QWidget):
                       t=aim.REACTION_ROUNDS))
 
 
+def _bg(fn, *args, done=None, failed=None):
+    from PySide6.QtCore import QThreadPool
+    from ui.controller import Worker
+    w = Worker(fn, *args)
+    if done:
+        w.s.done.connect(done)
+    if failed:
+        w.s.failed.connect(failed)
+    QThreadPool.globalInstance().start(w)
+
+
+class LeaderboardView(QWidget):
+    """Global top 20 for each board, your own rank under it."""
+    back = Signal()
+
+    def __init__(self, ctl):
+        super().__init__()
+        self.ctl = ctl
+        self.kind = "aim_normal"
+        v = QVBoxLayout(self)
+        v.setSpacing(10)
+        head = QHBoxLayout()
+        t = QLabel("🌍  " + tr("lb_title"))
+        t.setObjectName("H1")
+        head.addWidget(t)
+        head.addStretch(1)
+        rb = QPushButton("⟳")
+        rb.setObjectName("IconBtn")
+        rb.setFixedSize(34, 34)
+        rb.setToolTip(tr("ss_reload"))
+        rb.clicked.connect(self.load)
+        back = QPushButton("←  " + tr("arena_menu"))
+        back.clicked.connect(self.back.emit)
+        for b in (rb, back):
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            head.addWidget(b)
+        v.addLayout(head)
+        tabs = QHBoxLayout()
+        self.tabs = QButtonGroup(self)
+        for k in aim.BOARDS:
+            b = QPushButton(tr("lb_" + k))
+            b.setCheckable(True)
+            b.setChecked(k == self.kind)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _=False, kk=k: self.show_kind(kk))
+            self.tabs.addButton(b)
+            tabs.addWidget(b)
+        tabs.addStretch(1)
+        v.addLayout(tabs)
+        self.status = QLabel()
+        self.status.setObjectName("Muted")
+        v.addWidget(self.status)
+        from PySide6.QtWidgets import QScrollArea
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.Shape.NoFrame)
+        body = QWidget()
+        self.rows = QVBoxLayout(body)
+        self.rows.setSpacing(6)
+        self.rows.setContentsMargins(0, 0, 0, 0)
+        area.setWidget(body)
+        v.addWidget(area, 1)
+        self.me = QLabel()
+        self.me.setObjectName("LbMe")
+        self.me.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        v.addWidget(self.me)
+        self.req = 0
+
+    def show_kind(self, kind):
+        self.kind = kind
+        for b, k in zip(self.tabs.buttons(), aim.BOARDS):
+            b.setChecked(k == kind)
+        self.load()
+
+    def load(self):
+        self.req += 1
+        req, kind = self.req, self.kind
+        self.status.setText(tr("lb_loading"))
+        _bg(aim.fetch_board, getattr(self.ctl, "settings", None), kind,
+            done=lambda b: req == self.req and self.show_board(kind, b),
+            failed=lambda _m: req == self.req and self.status.setText(tr("lb_failed")))
+
+    def show_board(self, kind, board):
+        while self.rows.count():
+            it = self.rows.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        top = board.get("top") or []
+        self.status.setText(tr("lb_players", n=board.get("players", 0)) if top else tr("lb_empty"))
+        medals = {1: "🥇", 2: "🥈", 3: "🥉"}
+        for row in top:
+            f = QFrame()
+            f.setObjectName("LbRow")
+            f.setProperty("me", "true" if row["me"] else "false")
+            f.setProperty("podium", "true" if row["rank"] <= 3 else "false")
+            h = QHBoxLayout(f)
+            h.setContentsMargins(16, 8, 16, 8)
+            rk = QLabel(medals.get(row["rank"], f"#{row['rank']}"))
+            rk.setObjectName("LbRank")
+            rk.setFixedWidth(56)
+            nm = QLabel(row["name"] + ("   ← " + tr("lb_you") if row["me"] else ""))
+            nm.setObjectName("LbName")
+            sc = QLabel(aim.fmt_score(kind, row["score"]))
+            sc.setObjectName("LbScore")
+            h.addWidget(rk)
+            h.addWidget(nm, 1)
+            h.addWidget(sc)
+            self.rows.addWidget(f)
+        self.rows.addStretch(1)
+        me = board.get("me")
+        self.me.setText(tr("lb_me", r=me["rank"], n=board.get("players", 0),
+                           s=aim.fmt_score(kind, me["score"])) if me else tr("lb_me_none"))
+
+
 class ArenaDialog(QDialog):
     def __init__(self, ctl, parent=None):
         super().__init__(parent)
@@ -310,6 +424,14 @@ class ArenaDialog(QDialog):
             cl.addWidget(go)
             cards.addWidget(c, 1)
         mv.addLayout(cards, 1)
+        lb_row = QHBoxLayout()
+        lb_row.addStretch(1)
+        lb_btn = QPushButton("🌍  " + tr("lb_title"))
+        lb_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        lb_btn.clicked.connect(lambda: self.show_board("aim_" + self.difficulty))
+        lb_row.addWidget(lb_btn)
+        lb_row.addStretch(1)
+        mv.addLayout(lb_row)
         self.stack.addWidget(menu)
         # ---- play screens
         self.aim_view = AimArena()
@@ -337,8 +459,12 @@ class ArenaDialog(QDialog):
             rv.addWidget(w)
         rb = QHBoxLayout()
         rb.addStretch(1)
+        self.publish = QPushButton("🌍  " + tr("lb_publish"))
+        self.publish.setObjectName("Primary")
+        self.publish.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.publish.clicked.connect(self._publish)
+        rb.addWidget(self.publish)
         self.again = QPushButton("↻  " + tr("arena_again"))
-        self.again.setObjectName("Primary")
         back = QPushButton("←  " + tr("arena_menu"))
         back.clicked.connect(self.show_menu)
         for b in (self.again, back):
@@ -349,6 +475,10 @@ class ArenaDialog(QDialog):
         rv.addStretch(1)
         self.stack.addWidget(res)
         self.res_page = res
+        self.board = LeaderboardView(ctl)
+        self.board.back.connect(self.show_menu)
+        self.stack.addWidget(self.board)
+        self.last = None
         self.again_fn = self.start_aim
         self.again.clicked.connect(lambda: self.again_fn())
         from ui.pages.extras import Confetti
@@ -385,6 +515,7 @@ class ArenaDialog(QDialog):
     def _aim_done(self, res: dict):
         key, emoji = res["rank"]
         new = aim.save_record(getattr(self.ctl, "settings", None), f"aim_{self.difficulty}", res["score"])
+        self.last = (f"aim_{self.difficulty}", res["score"])
         self._show_result(emoji, tr("rank_" + key), tr("arena_aim_lines", score=f"{res['score']:,}", hits=res["hits"],
                                                        acc=res["accuracy"], ms=res["avg_ms"], combo=res["best_combo"]),
                           new)
@@ -393,6 +524,7 @@ class ArenaDialog(QDialog):
         s = aim.reaction_summary(times)
         key, emoji = s["rank"]
         new = aim.save_record(getattr(self.ctl, "settings", None), "reaction", s["avg"])
+        self.last = ("reaction", s["avg"]) if s["avg"] else None
         self._show_result(emoji, tr("rank_" + key), tr("arena_rx_lines", avg=s["avg"], best=s["best"]), new)
 
     def _show_result(self, emoji, rank, lines, new):
@@ -400,9 +532,43 @@ class ArenaDialog(QDialog):
         self.res_rank.setText(tr("arena_rank", r=rank))
         self.res_lines.setText(lines)
         self.res_record.setText("🎉  " + tr("arena_new_record") if new else "")
+        self.publish.setEnabled(bool(self.last and self.last[1]))
+        self.publish.setText("🌍  " + tr("lb_publish"))
         self.stack.setCurrentWidget(self.res_page)
         if new:
             self.confetti.burst(160)
+
+    def show_board(self, kind):
+        self.aim_view.stop()
+        self.rx_view.stop()
+        self.stack.setCurrentWidget(self.board)
+        self.board.show_kind(kind if kind in aim.BOARDS else "aim_normal")
+
+    def _publish(self):
+        if not self.last:
+            return
+        kind, score = self.last
+        self.publish.setEnabled(False)
+        self.publish.setText("…")
+        _bg(aim.submit_score, getattr(self.ctl, "settings", None), kind, score,
+            done=lambda r, k=kind: self._published(k, r),
+            failed=lambda _m: self._toast(tr("lb_failed"), "error"))
+
+    def _published(self, kind, r):
+        if isinstance(r, dict) and r.get("ok"):
+            self._toast(tr("lb_sent_best") if r.get("best") else tr("lb_sent_kept"), "success")
+            self.show_board(kind)
+        else:
+            err = (r or {}).get("error") if isinstance(r, dict) else None
+            self._toast(tr(err) if err in ("lb_err_auth", "lb_err_blocked", "lb_err_bad", "lb_err_slow")
+                        else tr("lb_failed"), "error")
+            self.publish.setEnabled(True)
+            self.publish.setText("🌍  " + tr("lb_publish"))
+
+    def _toast(self, msg, kind):
+        sig = getattr(self.ctl, "toast", None)
+        if sig is not None:
+            sig.emit(msg, kind)
 
     def keyPressEvent(self, e):
         if e.key() == Qt.Key.Key_Escape and self.stack.currentIndex() != 0:

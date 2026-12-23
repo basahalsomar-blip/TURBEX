@@ -105,3 +105,43 @@ def test_dialog_flow():
     for k in ("arena_open", "arena_aim_lines", "arena_rx_lines", "rx_go", "rx_early", "arena_new_record"):
         assert k in S
     d.deleteLater()
+
+
+def test_parse_board():
+    raw = {"top": [{"rank": 1, "name": "Ace", "score": 9000, "me": False},
+                   {"rank": "2", "name": None, "score": "7000", "me": True}, "junk", {"rank": "x"}],
+           "me": {"rank": 2, "score": 7000}, "players": "15"}
+    b = aim.parse_board(raw)
+    assert [r["name"] for r in b["top"]] == ["Ace", "Player"] and b["top"][1]["me"] is True
+    assert b["me"] == {"rank": 2, "score": 7000} and b["players"] == 15
+    assert aim.parse_board(None) == {"top": [], "me": None, "players": 0}
+    assert aim.parse_board({"top": [], "me": None})["me"] is None
+    assert aim.fmt_score("reaction", 230) == "230 ms" and aim.fmt_score("aim_hard", 12345) == "12,345"
+    for k in aim.BOARDS:
+        assert "lb_" + k in S
+
+
+def test_leaderboard_view():
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from PySide6.QtCore import QObject, Signal
+    from ui.arena import ArenaDialog
+
+    class Ctl(QObject):
+        toast = Signal(str, str)
+
+    ctl = Ctl()
+    ctl.settings = FakeSettings()
+    got = []
+    ctl.toast.connect(lambda m, k: got.append(k))
+    d = ArenaDialog(ctl)
+    d.board.show_board("aim_normal", aim.parse_board({"top": [{"rank": 1, "name": "Me", "score": 5000, "me": True}],
+                                                      "me": {"rank": 1, "score": 5000}, "players": 1}))
+    assert "#1" in d.board.me.text() and d.board.rows.count() == 2
+    d.board.show_board("reaction", aim.parse_board({}))
+    assert d.board.status.text() == S["lb_empty"][0] or d.board.status.text() == S["lb_empty"][1]
+    d._rx_done([250, 240, 260, 230, 270])
+    assert d.last == ("reaction", 250) and d.publish.isEnabled()
+    d._published("reaction", {"error": "lb_err_bad"})
+    assert got[-1] == "error" and d.publish.isEnabled()
+    d.deleteLater()

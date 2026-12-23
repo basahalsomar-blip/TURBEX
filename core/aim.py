@@ -190,3 +190,51 @@ def save_record(settings, kind: str, value: int) -> bool:
         rec[kind] = int(value)
         settings.set(KEY, json.dumps(rec))
     return better
+
+
+# ------------------------------------------------------------------------------- global leaderboard
+BOARDS = ("aim_easy", "aim_normal", "aim_hard", "reaction")
+
+
+def parse_board(data) -> dict:
+    """Clean the server's arena_top answer: {"top": [{"rank","name","score","me"}], "me": {...}|None, "players"}."""
+    if not isinstance(data, dict):
+        return {"top": [], "me": None, "players": 0}
+    top = []
+    for row in data.get("top") or []:
+        if not isinstance(row, dict):
+            continue
+        try:
+            top.append({"rank": int(row.get("rank") or 0), "name": str(row.get("name") or "Player")[:24],
+                        "score": int(row.get("score") or 0), "me": bool(row.get("me"))})
+        except (TypeError, ValueError):
+            continue
+    me = data.get("me")
+    if isinstance(me, dict) and me.get("rank"):
+        me = {"rank": int(me["rank"]), "score": int(me.get("score") or 0)}
+    else:
+        me = None
+    try:
+        players = int(data.get("players") or 0)
+    except (TypeError, ValueError):
+        players = 0
+    return {"top": top, "me": me, "players": players}
+
+
+def fmt_score(kind: str, score: int) -> str:
+    return f"{score} ms" if kind == "reaction" else f"{score:,}"
+
+
+def submit_score(settings, kind: str, score: int) -> dict:
+    """Send a score to the global board (network: run in a worker)."""
+    from ui.chat_net import my_identity
+    from ui.moderation_net import device_key, rpc
+    return rpc("arena_submit", {"p_id": my_identity(settings), "p_key": device_key(settings),
+                                "p_kind": kind, "p_score": int(score)}) or {}
+
+
+def fetch_board(settings, kind: str) -> dict:
+    from ui.chat_net import my_identity
+    from ui.moderation_net import rpc
+    me = my_identity(settings) if settings is not None else ""
+    return parse_board(rpc("arena_top", {"p_kind": kind, "p_id": me}))

@@ -90,6 +90,13 @@ QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}
 #ToolTitle {{ font-size: 11pt; font-weight: 800; }}
 QPushButton#IconBtn {{ padding: 0; font-size: 13pt; border-radius: 19px; }}
 #LockOverlay {{ background: {p.bg}; }}
+#LbRow {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 12px; }}
+#LbRow[podium="true"] {{ background: {p.surface2}; }}
+#LbRow[me="true"] {{ border: 2px solid {p.accent}; }}
+#LbRank {{ font-size: 15pt; font-weight: 900; background: transparent; }}
+#LbName {{ font-size: 12pt; font-weight: 700; background: transparent; }}
+#LbScore {{ font-size: 13pt; font-weight: 900; color: {p.accent}; background: transparent; }}
+#LbMe {{ font-size: 12pt; font-weight: 800; color: {p.accent}; padding: 8px; }}
 #ArenaCard {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 18px; }}
 #ArenaCard:hover {{ border: 1px solid {p.accent}; }}
 #ArenaIcon {{ font-size: 42pt; background: transparent; }}
