@@ -148,8 +148,7 @@ class ChatServer(QObject):
                     t.write(data)
             if o.close:
                 for t in targets:
-                    t.flush()
-                    QTimer.singleShot(300, t.disconnectFromHost)
+                    t.disconnectFromHost()      # sends what is queued first, then closes
 
 
 class ChatClient(QObject):

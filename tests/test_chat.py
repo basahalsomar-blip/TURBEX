@@ -174,6 +174,25 @@ def test_texts_are_translated():
         assert "ch_chan_" + c in S
 
 
+def _dispose(app, *objs):
+    """Destroy Qt objects now (not in a later test's garbage collection)."""
+    import gc
+    from PySide6.QtCore import QCoreApplication, QEvent
+    for o in objs:
+        sock = getattr(o, "sock", None)
+        if sock is not None:
+            sock.abort()
+    end = time.time() + 0.3
+    while time.time() < end:
+        app.processEvents()
+        time.sleep(0.01)
+    for o in objs:
+        o.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    app.processEvents()
+    gc.collect()
+
+
 def test_real_server_two_people(tmp_path):
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])
@@ -207,10 +226,10 @@ def test_real_server_two_people(tmp_path):
     wait(lambda: any(e["t"] == "msg" and e["msg"]["text"] == "salam" for e in got["L"]))
     lead.send({"t": "mod", "action": "ban", "target": A})
     wait(lambda: closed == ["banned"])
-    srv.save()
     srv.core.dirty = True
     srv.stop()
     assert (tmp_path / "chat.json").exists()
+    _dispose(app, lead, alice, srv)
 
 
 def test_chat_page_builds():
@@ -233,3 +252,4 @@ def test_chat_page_builds():
     assert not p.input.isEnabled()
     p.on_closed("kicked")
     assert p.stack.currentIndex() == 0 and p.status.text()
+    _dispose(QApplication.instance(), p)
