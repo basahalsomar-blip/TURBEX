@@ -201,8 +201,8 @@ class BuildPage(QScrollArea):
 
     def make_build(self):
         use = self.use.currentData()
-        usd = pcbuild.to_usd(self.budget.value(), self.cur())
-        self.result = pcbuild.build_for_budget(usd, use)
+        sar = pcbuild.to_sar(self.budget.value(), self.cur())
+        self.result = pcbuild.build_for_budget(sar, use)
         self._show_result()
 
     def _show_result(self):
@@ -222,7 +222,7 @@ class BuildPage(QScrollArea):
             if kind in b:
                 self.res_box.addWidget(part_row(kind, b[kind], cur))
         total = pcbuild.total_price(b)
-        left = pcbuild.to_usd(self.budget.value(), cur) - total
+        left = pcbuild.to_sar(self.budget.value(), cur) - total
         checks = pcbuild.check(b)
         self.res_total.setText(tr("bd_total", p=pcbuild.money(total, cur)))
         self.res_total.setProperty("state", "ok" if not pcbuild.problems(checks) else "bad")

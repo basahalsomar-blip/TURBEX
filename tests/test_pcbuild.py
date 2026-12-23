@@ -21,11 +21,11 @@ def test_catalog_is_consistent():
 
 
 def test_detects_incompatible_parts():
-    b = {"cpu": BY_ID["r7_7800x3d"], "mobo": BY_ID["b760_d5"], "ram": BY_ID["ddr4_16"],
-         "gpu": BY_ID["rtx5090"], "case": BY_ID["case_mid"], "psu": BY_ID["psu_550"], "storage": BY_ID["nvme_1tb"]}
+    b = {"cpu": BY_ID["r7_7800x3d"], "mobo": BY_ID["z790_d5"], "ram": BY_ID["ddr4_16"],
+         "gpu": BY_ID["rtx5090"], "case": BY_ID["case_air"], "psu": BY_ID["psu_550"], "storage": BY_ID["nvme_1tb"]}
     k = keys(check(b))
     assert {"bd_c_socket_bad", "bd_c_mem_bad", "bd_c_psu_bad", "bd_c_cool_none"} <= k
-    assert "bd_c_len_ok" in k                                     # 350 mm card in a 360 mm case
+    assert "bd_c_len_ok" in k                                     # 350 mm card in a 380 mm case
     b["case"] = BY_ID["case_matx"]
     k = keys(check(b))
     assert {"bd_c_len_bad", "bd_c_form_bad"} <= k                 # ATX board + 350 mm card in a mATX case
@@ -49,27 +49,28 @@ def test_budget_builds_are_compatible_and_fit():
     for use in ("gaming", "work"):
         lo = min_budget(use)
         assert build_for_budget(lo - 1, use) is None
-        for usd in (lo, 700, 900, 1200, 1500, 2000, 3000, 5000):
-            b = build_for_budget(usd, use)
-            if usd < lo:
+        for sar in (lo, 3000, 4000, 5000, 7000, 10000, 15000, 40000):
+            b = build_for_budget(sar, use)
+            if sar < lo:
                 continue
-            assert b is not None, (use, usd)
-            assert total_price(b) <= usd
-            assert problems(check(b)) == 0, (use, usd, [c.key for c in check(b)])
+            assert b is not None, (use, sar)
+            assert total_price(b) <= sar
+            assert problems(check(b)) == 0, (use, sar, [c.key for c in check(b)])
             assert not any(c.key == "bd_c_missing" for c in check(b))
             if use == "gaming":
                 assert "gpu" in b
 
 
 def test_bigger_budget_gets_better_gpu():
-    small = build_for_budget(1400, "gaming")
-    big = build_for_budget(3000, "gaming")
+    small = build_for_budget(5000, "gaming")
+    big = build_for_budget(12000, "gaming")
     assert big["gpu"].game > small["gpu"].game
 
 
 def test_currency():
-    assert pcbuild.to_usd(3750, "SAR") == 1000
-    assert pcbuild.money(100, "SAR") == "375 SAR" and pcbuild.money(100, "USD") == "100 USD"
+    assert pcbuild.to_sar(1000, "USD") == 3750 and pcbuild.to_sar(500, "SAR") == 500
+    assert pcbuild.money(375, "USD") == "100 USD" and pcbuild.money(25725, "SAR") == "25,725 SAR"
+    assert BY_ID["rtx5090"].price > 20000          # Amazon.sa price, not a USD figure
 
 
 def test_check_messages_are_translated():

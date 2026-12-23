@@ -1,6 +1,6 @@
 """PC builder: an offline parts catalog, compatibility checks and a build-by-budget picker.
 
-Prices are approximate USD street prices; the UI says so and converts to SAR when asked.
+Prices are SAR from Amazon.sa (see the note above CATALOG); the UI converts to USD when asked.
 Scores are relative (0-100): `game` = gaming performance, `mt` = multi-thread / work performance.
 """
 from __future__ import annotations
@@ -19,7 +19,7 @@ class Part:
     id: str
     kind: str
     name: str
-    price: int                       # USD
+    price: int                       # SAR
     socket: str = ""                 # cpu / mobo
     mem: str = ""                    # mobo / ram: DDR4 / DDR5
     form: str = ""                   # mobo: ATX / mATX
@@ -48,73 +48,75 @@ def _gpu(i, n, p, pw, length, game):
     return Part(i, "gpu", n, p, power=pw, length=length, game=game)
 
 
+# Prices: SAR, cheapest normal new listing on Amazon.sa (December 2026 search snapshots).
+# Items marked "est." had no clear Amazon.sa listing and are estimates.
 CATALOG: List[Part] = [
     # CPUs ------------------------------------------------------------------------------
-    _cpu("i3_12100f", "Intel Core i3-12100F", 85, "LGA1700", 60, 52, 30, stock=True),
-    _cpu("i5_12400f", "Intel Core i5-12400F", 110, "LGA1700", 65, 63, 45, stock=True),
-    _cpu("r5_5600", "AMD Ryzen 5 5600", 110, "AM4", 65, 62, 45, stock=True),
-    _cpu("i5_13400f", "Intel Core i5-13400F", 170, "LGA1700", 70, 68, 55, stock=True),
-    _cpu("r5_7600", "AMD Ryzen 5 7600", 190, "AM5", 65, 78, 60, igpu=True, stock=True),
-    _cpu("r7_5700x3d", "AMD Ryzen 7 5700X3D", 200, "AM4", 105, 80, 55),
-    _cpu("r5_9600x", "AMD Ryzen 5 9600X", 210, "AM5", 70, 83, 64, igpu=True),
-    _cpu("i5_14600k", "Intel Core i5-14600K", 230, "LGA1700", 180, 85, 78, igpu=True),
-    _cpu("u5_245k", "Intel Core Ultra 5 245K", 250, "LGA1851", 160, 80, 80, igpu=True),
-    _cpu("u7_265k", "Intel Core Ultra 7 265K", 300, "LGA1851", 200, 85, 93, igpu=True),
-    _cpu("i7_14700k", "Intel Core i7-14700K", 330, "LGA1700", 250, 89, 92, igpu=True),
-    _cpu("r7_7800x3d", "AMD Ryzen 7 7800X3D", 360, "AM5", 120, 96, 72, igpu=True),
-    _cpu("r7_9800x3d", "AMD Ryzen 7 9800X3D", 470, "AM5", 140, 100, 82, igpu=True),
-    _cpu("r9_9950x3d", "AMD Ryzen 9 9950X3D", 650, "AM5", 200, 100, 100, igpu=True),
+    _cpu("i3_12100f", "Intel Core i3-12100F", 399, "LGA1700", 60, 52, 30, stock=True),            # est.
+    _cpu("i5_12400f", "Intel Core i5-12400F", 549, "LGA1700", 65, 63, 45, stock=True),
+    _cpu("r5_5600", "AMD Ryzen 5 5600", 615, "AM4", 65, 62, 45, stock=True),
+    _cpu("i5_13400f", "Intel Core i5-13400F", 943, "LGA1700", 70, 68, 55, stock=True),
+    _cpu("r5_7600", "AMD Ryzen 5 7600", 792, "AM5", 65, 78, 60, igpu=True, stock=True),
+    _cpu("r7_5700x3d", "AMD Ryzen 7 5700X3D", 999, "AM4", 105, 80, 55),                           # est.
+    _cpu("r5_9600x", "AMD Ryzen 5 9600X", 769, "AM5", 70, 83, 64, igpu=True),
+    _cpu("i5_14600k", "Intel Core i5-14600K", 1246, "LGA1700", 180, 85, 78, igpu=True),
+    _cpu("u5_245k", "Intel Core Ultra 5 245K", 836, "LGA1851", 160, 80, 80, igpu=True),
+    _cpu("u7_265k", "Intel Core Ultra 7 265K", 1459, "LGA1851", 200, 85, 93, igpu=True),
+    _cpu("i7_14700k", "Intel Core i7-14700K", 1599, "LGA1700", 250, 89, 92, igpu=True),
+    _cpu("r7_7800x3d", "AMD Ryzen 7 7800X3D", 1439, "AM5", 120, 96, 72, igpu=True),
+    _cpu("r7_9800x3d", "AMD Ryzen 7 9800X3D", 1799, "AM5", 140, 100, 82, igpu=True),
+    _cpu("r9_9950x3d", "AMD Ryzen 9 9950X3D", 3289, "AM5", 200, 100, 100, igpu=True),
     # Motherboards ----------------------------------------------------------------------
-    _mobo("h610m_d4", "H610M (DDR4, mATX)", 80, "LGA1700", "DDR4", "mATX"),
-    _mobo("b760m_d4", "B760M (DDR4, mATX)", 110, "LGA1700", "DDR4", "mATX"),
-    _mobo("b760_d5", "B760 (DDR5, ATX)", 150, "LGA1700", "DDR5", "ATX"),
-    _mobo("z790_d5", "Z790 (DDR5, ATX)", 230, "LGA1700", "DDR5", "ATX"),
-    _mobo("b550m", "B550M (DDR4, mATX)", 95, "AM4", "DDR4", "mATX"),
-    _mobo("b550", "B550 (DDR4, ATX)", 120, "AM4", "DDR4", "ATX"),
-    _mobo("a620m", "A620M (DDR5, mATX)", 95, "AM5", "DDR5", "mATX"),
-    _mobo("b650m", "B650M (DDR5, mATX)", 125, "AM5", "DDR5", "mATX"),
-    _mobo("b650", "B650 (DDR5, ATX)", 150, "AM5", "DDR5", "ATX"),
-    _mobo("x870", "X870 (DDR5, ATX)", 250, "AM5", "DDR5", "ATX"),
-    _mobo("b860", "B860 (DDR5, ATX)", 170, "LGA1851", "DDR5", "ATX"),
-    _mobo("z890", "Z890 (DDR5, ATX)", 260, "LGA1851", "DDR5", "ATX"),
+    _mobo("h610m_d4", "H610M (DDR4, mATX)", 259, "LGA1700", "DDR4", "mATX"),
+    _mobo("b760m_d4", "B760M (DDR4, mATX)", 405, "LGA1700", "DDR4", "mATX"),
+    _mobo("b760m_d5", "B760M (DDR5, mATX)", 419, "LGA1700", "DDR5", "mATX"),
+    _mobo("z790_d5", "Z790 (DDR5, ATX)", 734, "LGA1700", "DDR5", "ATX"),
+    _mobo("b550m", "B550M (DDR4, mATX)", 399, "AM4", "DDR4", "mATX"),
+    _mobo("b550", "B550 (DDR4, ATX)", 410, "AM4", "DDR4", "ATX"),
+    _mobo("a620m", "A620M (DDR5, mATX)", 418, "AM5", "DDR5", "mATX"),
+    _mobo("b650m", "B650M (DDR5, mATX)", 476, "AM5", "DDR5", "mATX"),
+    _mobo("b650", "B650 (DDR5, ATX)", 649, "AM5", "DDR5", "ATX"),                                    # est.
+    _mobo("x870", "X870 (DDR5, ATX)", 818, "AM5", "DDR5", "ATX"),
+    _mobo("b860", "B860 (DDR5, ATX)", 746, "LGA1851", "DDR5", "ATX"),
+    _mobo("z890", "Z890 (DDR5, ATX)", 1381, "LGA1851", "DDR5", "ATX"),
     # RAM ---------------------------------------------------------------------------------
-    Part("ddr4_16", "ram", "16 GB DDR4-3200 (2×8)", 55, mem="DDR4", gb=16),
-    Part("ddr4_32", "ram", "32 GB DDR4-3600 (2×16)", 95, mem="DDR4", gb=32),
-    Part("ddr5_16", "ram", "16 GB DDR5-5600 (2×8)", 90, mem="DDR5", gb=16),
-    Part("ddr5_32", "ram", "32 GB DDR5-6000 (2×16)", 160, mem="DDR5", gb=32),
-    Part("ddr5_64", "ram", "64 GB DDR5-6000 (2×32)", 320, mem="DDR5", gb=64),
+    Part("ddr4_16", "ram", "16 GB DDR4-3200 (2×8)", 529, mem="DDR4", gb=16),
+    Part("ddr4_32", "ram", "32 GB DDR4-3600 (2×16)", 969, mem="DDR4", gb=32),
+    Part("ddr5_16", "ram", "16 GB DDR5-5600 (2×8)", 1299, mem="DDR5", gb=16),
+    Part("ddr5_32", "ram", "32 GB DDR5-6000 (2×16)", 1931, mem="DDR5", gb=32),
+    Part("ddr5_64", "ram", "64 GB DDR5-6000 (2×32)", 4550, mem="DDR5", gb=64),
     # GPUs --------------------------------------------------------------------------------
-    _gpu("rx7600", "AMD Radeon RX 7600 8GB", 250, 165, 240, 40),
-    _gpu("rtx4060", "NVIDIA GeForce RTX 4060 8GB", 290, 115, 240, 42),
-    _gpu("rtx5060", "NVIDIA GeForce RTX 5060 8GB", 300, 145, 240, 48),
-    _gpu("rx9060xt", "AMD Radeon RX 9060 XT 16GB", 360, 160, 260, 55),
-    _gpu("rtx5060ti", "NVIDIA GeForce RTX 5060 Ti 16GB", 430, 180, 260, 57),
-    _gpu("rtx5070", "NVIDIA GeForce RTX 5070 12GB", 550, 250, 270, 68),
-    _gpu("rx9070", "AMD Radeon RX 9070 16GB", 580, 220, 290, 72),
-    _gpu("rx9070xt", "AMD Radeon RX 9070 XT 16GB", 650, 304, 310, 78),
-    _gpu("rtx5070ti", "NVIDIA GeForce RTX 5070 Ti 16GB", 780, 300, 305, 82),
-    _gpu("rtx5080", "NVIDIA GeForce RTX 5080 16GB", 1050, 360, 320, 92),
-    _gpu("rtx5090", "NVIDIA GeForce RTX 5090 32GB", 2200, 575, 350, 100),
+    _gpu("rtx4060", "NVIDIA GeForce RTX 4060 8GB", 1359, 115, 240, 42),
+    _gpu("rx9060xt8", "AMD Radeon RX 9060 XT 8GB", 1699, 150, 250, 50),
+    _gpu("rx9060xt", "AMD Radeon RX 9060 XT 16GB", 2299, 160, 260, 55),
+    _gpu("rtx5060", "NVIDIA GeForce RTX 5060 8GB", 2449, 145, 240, 48),
+    _gpu("rtx5060ti", "NVIDIA GeForce RTX 5060 Ti 16GB", 3600, 180, 260, 57),
+    _gpu("rx9070", "AMD Radeon RX 9070 16GB", 3499, 220, 290, 72),                                   # est.
+    _gpu("rx9070xt", "AMD Radeon RX 9070 XT 16GB", 3807, 304, 310, 78),
+    _gpu("rtx5070", "NVIDIA GeForce RTX 5070 12GB", 3859, 250, 270, 68),
+    _gpu("rtx5070ti", "NVIDIA GeForce RTX 5070 Ti 16GB", 4255, 300, 305, 82),
+    _gpu("rtx5080", "NVIDIA GeForce RTX 5080 16GB", 9200, 360, 320, 92),
+    _gpu("rtx5090", "NVIDIA GeForce RTX 5090 32GB", 25725, 575, 350, 100),
     # Storage -----------------------------------------------------------------------------
-    Part("nvme_500", "storage", "500 GB NVMe SSD", 45, gb=500),
-    Part("nvme_1tb", "storage", "1 TB NVMe SSD", 75, gb=1000),
-    Part("nvme_2tb", "storage", "2 TB NVMe SSD", 140, gb=2000),
+    Part("nvme_500", "storage", "500 GB NVMe SSD", 325, gb=500),
+    Part("nvme_1tb", "storage", "1 TB NVMe SSD", 594, gb=1000),
+    Part("nvme_2tb", "storage", "2 TB NVMe SSD", 999, gb=2000),
     # Power supplies ----------------------------------------------------------------------
-    Part("psu_550", "psu", "550 W 80+ Bronze", 55, watt=550),
-    Part("psu_650", "psu", "650 W 80+ Bronze", 70, watt=650),
-    Part("psu_750", "psu", "750 W 80+ Gold", 90, watt=750),
-    Part("psu_850", "psu", "850 W 80+ Gold", 115, watt=850),
-    Part("psu_1000", "psu", "1000 W 80+ Gold", 160, watt=1000),
-    Part("psu_1200", "psu", "1200 W 80+ Platinum", 220, watt=1200),
+    Part("psu_550", "psu", "550 W 80+ Bronze", 249, watt=550),                                       # est.
+    Part("psu_650", "psu", "650 W 80+ Gold", 359, watt=650),
+    Part("psu_750", "psu", "750 W 80+ Gold", 389, watt=750),
+    Part("psu_850", "psu", "850 W 80+ Gold", 390, watt=850),
+    Part("psu_1000", "psu", "1000 W 80+ Gold", 579, watt=1000),
+    Part("psu_1200", "psu", "1200 W 80+ Gold", 682, watt=1200),
     # Cases -------------------------------------------------------------------------------
-    Part("case_matx", "case", "Micro-ATX case (GPU ≤ 320 mm)", 55, forms=("mATX",), max_gpu=320),
-    Part("case_mid", "case", "ATX mid tower (GPU ≤ 360 mm)", 80, forms=("ATX", "mATX"), max_gpu=360),
-    Part("case_air", "case", "ATX airflow tower (GPU ≤ 400 mm)", 110, forms=("ATX", "mATX"), max_gpu=400),
-    Part("case_full", "case", "ATX full tower (GPU ≤ 450 mm)", 160, forms=("ATX", "mATX"), max_gpu=450),
+    Part("case_matx", "case", "Micro-ATX case (GPU ≤ 320 mm)", 148, forms=("mATX",), max_gpu=320),
+    Part("case_mid", "case", "ATX mid tower (GPU ≤ 340 mm)", 179, forms=("ATX", "mATX"), max_gpu=340),
+    Part("case_air", "case", "ATX airflow tower (GPU ≤ 380 mm)", 299, forms=("ATX", "mATX"), max_gpu=380),
+    Part("case_full", "case", "Large ATX tower (GPU ≤ 420 mm)", 465, forms=("ATX", "mATX"), max_gpu=420),
     # CPU coolers -------------------------------------------------------------------------
-    Part("cool_120", "cooler", "Single tower air cooler (≈150 W)", 30, cool=150),
-    Part("cool_dual", "cooler", "Dual tower air cooler (≈220 W)", 70, cool=220),
-    Part("cool_aio360", "cooler", "360 mm liquid cooler (≈300 W)", 130, cool=300),
+    Part("cool_120", "cooler", "Single tower air cooler (≈150 W)", 99, cool=150),                    # est.
+    Part("cool_dual", "cooler", "Dual tower air cooler (≈220 W)", 188, cool=220),
+    Part("cool_aio360", "cooler", "360 mm liquid cooler (≈300 W)", 299, cool=300),
 ]
 
 BY_ID: Dict[str, Part] = {p.id: p for p in CATALOG}
@@ -250,15 +252,15 @@ def min_budget(use: str = "gaming") -> int:
     return min(total_price(b) for b in _candidates(use, 16, 500))
 
 
-def build_for_budget(budget_usd: float, use: str = "gaming") -> Optional[Dict[str, Part]]:
-    """Best-scoring compatible build that fits the budget (USD), then spend what is left on RAM / SSD."""
-    if budget_usd <= 0:
+def build_for_budget(budget: float, use: str = "gaming") -> Optional[Dict[str, Part]]:
+    """Best-scoring compatible build that fits the budget (SAR), then spend what is left on RAM / SSD."""
+    if budget <= 0:
         return None
-    ram0, ssd0 = (16, 500) if budget_usd < 900 else (16, 1000) if budget_usd < 1300 else (32, 1000)
+    ram0, ssd0 = (16, 500) if budget < 3500 else (16, 1000) if budget < 5000 else (32, 1000)
     best, best_key = None, None
     for b in _candidates(use, ram0, ssd0):
         price = total_price(b)
-        if price > budget_usd:
+        if price > budget:
             continue
         key = (round(_score(b, use), 2), -price)
         if best_key is None or key > best_key:
@@ -275,15 +277,14 @@ def build_for_budget(budget_usd: float, use: str = "gaming") -> Optional[Dict[st
             continue
         mem = best["mobo"].mem if kind == "ram" else None
         opt = _cheapest([p for p in parts(kind) if p.gb == size and (mem is None or p.mem == mem)])
-        if opt and total_price(best) - cur.price + opt.price <= budget_usd:
+        if opt and total_price(best) - cur.price + opt.price <= budget:
             best = dict(best, **{kind: opt})
     return best
+def to_sar(amount: float, currency: str) -> float:
+    return amount * SAR_PER_USD if currency == "USD" else float(amount)
 
 
-def to_usd(amount: float, currency: str) -> float:
-    return amount / SAR_PER_USD if currency == "SAR" else float(amount)
-
-
-def money(usd: float, currency: str) -> str:
-    v = usd * SAR_PER_USD if currency == "SAR" else usd
-    return f"{v:,.0f} {'SAR' if currency == 'SAR' else 'USD'}"
+def money(sar: float, currency: str) -> str:
+    if currency == "USD":
+        return f"{sar / SAR_PER_USD:,.0f} USD"
+    return f"{sar:,.0f} SAR"
