@@ -327,7 +327,7 @@ S = {
     "dy_stats": ("Your gaming mood", "مزاجك في اللعب"),
     "dy_stats_empty": ("No diary entries yet. Play for 10 minutes and tell TURBEX how it went.", "ما فيه يوميات للحين. العب 10 دقايق وقول لـ TURBEX كيف كانت."),
     "dy_happiest": ("{game} makes you happiest ({p}%)", "{game} أكثر لعبة تبسطك ({p}%)"),
-    "dy_rage": ("{game} made you rage {n} times", "{game} قهرتك {n} مرات"),
+    "dy_rage_game": ("{game} made you rage {n} times", "{game} قهرتك {n} مرات"),
     "dy_run": ("{n} good sessions in a row", "{n} جلسات حلوة ورا بعض"),
     "dy_setting": ("After a game closes, ask me how the session was (play diary)", "بعد ما أقفل اللعبة، اسألني كيف كانت الجلسة (اليوميات)"),
     "pk_title": ("What should I play now?", "وش ألعب الحين؟"),

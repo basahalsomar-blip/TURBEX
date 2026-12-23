@@ -432,7 +432,7 @@ class StatsPage(QScrollArea):
         if s["happiest"]:
             facts.append("😍  " + tr("dy_happiest", game=s["happiest"][0], p=s["happiest"][1]))
         if s["rage"]:
-            facts.append("😤  " + tr("dy_rage", game=s["rage"][0], n=s["rage"][1]))
+            facts.append("😤  " + tr("dy_rage_game", game=s["rage"][0], n=s["rage"][1]))
         if s["good_run"] >= 2:
             facts.append("🔥  " + tr("dy_run", n=s["good_run"]))
         self.dy_facts.setText("\n".join(facts))
