@@ -90,6 +90,24 @@ QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}
 #ToolTitle {{ font-size: 11pt; font-weight: 800; }}
 QPushButton#IconBtn {{ padding: 0; font-size: 13pt; border-radius: 19px; }}
 #LockOverlay {{ background: {p.bg}; }}
+#Journey {{ background: rgba(255,255,255,0.10); color: white; border: 1px solid rgba(255,255,255,0.25); border-radius: 10px; padding: 8px 14px; font-weight: 800; }}
+#Journey:hover {{ background: rgba(255,255,255,0.18); }}
+#Journey[st="playing"] {{ background: rgba(59,130,246,0.35); border-color: #3b82f6; }}
+#Journey[st="finished"] {{ background: rgba(34,197,94,0.35); border-color: #22c55e; }}
+#Journey[st="complete"] {{ background: rgba(245,197,66,0.38); border-color: #f5c542; }}
+#Journey[st="want"] {{ background: rgba(168,85,247,0.35); border-color: #a855f7; }}
+#Journey[st="dropped"] {{ background: rgba(120,120,120,0.35); border-color: #888888; }}
+#JourneyCol {{ background: {p.surface2}; border: 1px solid {p.border}; border-radius: 12px; border-top: 3px solid {p.accent}; }}
+#JourneyCol[st="want"] {{ border-top: 3px solid #a855f7; }}
+#JourneyCol[st="playing"] {{ border-top: 3px solid #3b82f6; }}
+#JourneyCol[st="finished"] {{ border-top: 3px solid #22c55e; }}
+#JourneyCol[st="complete"] {{ border-top: 3px solid #f5c542; }}
+#JourneyCol[st="dropped"] {{ border-top: 3px solid #888888; }}
+#JourneyHead {{ font-weight: 900; background: transparent; }}
+#JourneyItem {{ text-align: left; background: {p.surface}; border: 1px solid {p.border}; border-radius: 8px; padding: 5px 8px; }}
+#JourneyItem:hover {{ border-color: {p.accent}; color: {p.accent}; }}
+#JourneyBar {{ background: {p.surface2}; border: none; border-radius: 5px; }}
+#JourneyBar::chunk {{ background: #22c55e; border-radius: 5px; }}
 #LbRow {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 12px; }}
 #LbRow[podium="true"] {{ background: {p.surface2}; }}
 #LbRow[me="true"] {{ border: 2px solid {p.accent}; }}

@@ -318,6 +318,7 @@ class MainWindow(QMainWindow):
         self.home.go.connect(self.go)
         ctl.update_found.connect(lambda _rel, _m: self.update_nav.setText(f"⬆   {tr('nav_update')}   ●"))
         self.library.open_game.connect(self.open_details)
+        self.stats.open_game.connect(self.open_details)
         self.wheel.open_game.connect(self.open_details)
         self.wish.changed.connect(self.refresh_sidebar)
         self.details.back.connect(self.go_back)
@@ -346,6 +347,7 @@ class MainWindow(QMainWindow):
         ctl.library_changed.connect(self.refresh_collections)
         ctl.window_action.connect(self._window_action)
         ctl.running_changed.connect(lambda *_: self._update_tray_menu())
+        ctl.running_changed.connect(self._journey_launch)
         ctl.update_found.connect(self._update_found)
         self._update_dlg = None
 
@@ -521,6 +523,13 @@ class MainWindow(QMainWindow):
                 checked.setChecked(False)
                 self.nav.setExclusive(True)
         self._nav(idx)
+
+    def _journey_launch(self, gid, on):
+        """Starting a game you wanted to play moves it to Playing in your game journey."""
+        if on:
+            from core import journey
+            if journey.on_launch(self.ctl.settings, gid) and self.details.game_id == gid:
+                self.details._show_journey()
 
     def open_details(self, game_id):
         if self.stack.currentWidget() is not self.details:

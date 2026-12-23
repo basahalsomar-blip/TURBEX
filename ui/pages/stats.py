@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import datetime as dt
 
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath
-from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QHeaderView, QLabel, QPushButton, QScrollArea,
+from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QHeaderView, QLabel, QProgressBar, QPushButton,
+                               QScrollArea,
                                QTableWidget, QTableWidgetItem, QToolTip, QVBoxLayout, QWidget)
 
 from app.i18n import is_rtl, language, relative_time, tr
@@ -142,6 +143,8 @@ class ActivityCalendar(QWidget):
 
 
 class StatsPage(QScrollArea):
+    open_game = Signal(int)
+
     def __init__(self, ctl, palette_fn, parent=None):
         super().__init__(parent)
         self.ctl = ctl
@@ -217,6 +220,33 @@ class StatsPage(QScrollArea):
         self.podium.setSpacing(12)
         pcl.addLayout(self.podium)
         v.addWidget(pcard)
+
+        # game journey board
+        jcard = QFrame()
+        jcard.setObjectName("Card")
+        jl = QVBoxLayout(jcard)
+        jl.setContentsMargins(20, 16, 20, 16)
+        jl.setSpacing(10)
+        jh = QHBoxLayout()
+        jh.addWidget(h_label("🗂  " + tr("jr_board")))
+        jh.addStretch(1)
+        self.jr_sum = QLabel()
+        self.jr_sum.setObjectName("Muted")
+        jh.addWidget(self.jr_sum)
+        jl.addLayout(jh)
+        self.jr_bar = QProgressBar()
+        self.jr_bar.setObjectName("JourneyBar")
+        self.jr_bar.setTextVisible(False)
+        self.jr_bar.setFixedHeight(10)
+        jl.addWidget(self.jr_bar)
+        self.jr_cols = QHBoxLayout()
+        self.jr_cols.setSpacing(10)
+        jl.addLayout(self.jr_cols)
+        self.jr_empty = QLabel(tr("jr_empty"))
+        self.jr_empty.setObjectName("Muted")
+        self.jr_empty.setWordWrap(True)
+        jl.addWidget(self.jr_empty)
+        v.addWidget(jcard)
 
         # last 12 months
         mcard = QFrame()
@@ -354,6 +384,43 @@ class StatsPage(QScrollArea):
         self.refresh_badges()
         self.refresh_activity()
 
+    def _fill_journey(self):
+        from core import journey
+        b = journey.board(getattr(self.ctl, "settings", None), list(self.ctl.games))
+        while self.jr_cols.count():
+            it = self.jr_cols.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        self.jr_empty.setVisible(not b["total"])
+        self.jr_bar.setVisible(bool(b["done"] + b["todo"]))
+        self.jr_bar.setValue(b["backlog_pct"])
+        self.jr_sum.setText(tr("jr_summary", y=b["finished_year"], p=b["backlog_pct"]) if b["total"] else "")
+        if not b["total"]:
+            return
+        for s in journey.STATUSES:
+            items = b["columns"][s]
+            col = QFrame()
+            col.setObjectName("JourneyCol")
+            col.setProperty("st", s)
+            cl = QVBoxLayout(col)
+            cl.setContentsMargins(12, 10, 12, 10)
+            cl.setSpacing(4)
+            hd = QLabel(f"{journey.ICONS[s]}  {tr('jr_' + s)}  ·  {len(items)}")
+            hd.setObjectName("JourneyHead")
+            cl.addWidget(hd)
+            for gid, title in items[:6]:
+                b2 = QPushButton(title)
+                b2.setObjectName("JourneyItem")
+                b2.setCursor(Qt.CursorShape.PointingHandCursor)
+                b2.clicked.connect(lambda _=False, g=gid: self.open_game.emit(g))
+                cl.addWidget(b2)
+            if len(items) > 6:
+                more = QLabel(tr("jr_more", n=len(items) - 6))
+                more.setObjectName("Muted")
+                cl.addWidget(more)
+            cl.addStretch(1)
+            self.jr_cols.addWidget(col, 1)
+
     def open_card(self):
         from ui.gamer_card import open_card
         open_card(self.ctl, self.window())
@@ -368,6 +435,7 @@ class StatsPage(QScrollArea):
         played = sum(1 for w in weeks for _, s in w if s > 0)
         self.act_days.setText(tr("activity_days", n=played))
         self._fill_podium(sess)
+        self._fill_journey()
         self._fill_wrapped(sess)
         ms = fun.last_months(sess, 12)
         self.months.set_data([(tr("month_" + str(m)) if language() == "ar" else tr("month_" + str(m))[:3], secs)

@@ -136,7 +136,13 @@ class DetailsPage(QScrollArea):
         self.notes_btn.setObjectName("Glass")
         self.notes_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.notes_btn.clicked.connect(self._edit_notes)
-        for w in (self.play, self.manage, self.perf, self.store, self.uninstall, self.notes_btn, self.fav):
+        self.journey_btn = QPushButton()
+        self.journey_btn.setObjectName("Journey")
+        self.journey_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.journey_btn.setToolTip(tr("jr_tip"))
+        self.journey_btn.clicked.connect(self._journey_menu)
+        self.confetti = None
+        for w in (self.play, self.manage, self.perf, self.store, self.uninstall, self.notes_btn, self.journey_btn, self.fav):
             btns.addWidget(w)
         btns.addStretch(1)
         info.addLayout(btns)
@@ -219,6 +225,7 @@ class DetailsPage(QScrollArea):
         self.sub.setText(sub)
         self.fav.setText("★" if g.favorite else "☆")
         self._show_rating()
+        self._show_journey()
         self.store.setVisible(self.ctl.has_store(g))
         self.uninstall.setVisible(g.installed and self.ctl.uninstall_supported(g))
         self._update_play()
@@ -332,6 +339,56 @@ class DetailsPage(QScrollArea):
         self.notes.setText("📝  " + g.notes if g.notes else "")
         self.notes.setVisible(bool(g.notes))
         self.verticalScrollBar().setValue(0)
+
+    def _show_journey(self):
+        from core import journey
+        e = journey.load(getattr(self.ctl, "settings", None)).get(self.game_id)
+        if not e:
+            self.journey_btn.setText("🗂  " + tr("jr_set"))
+            self.journey_btn.setProperty("st", "")
+        else:
+            txt = f"{journey.ICONS[e['status']]}  {tr('jr_' + e['status'])}"
+            if e.get("done"):
+                txt += f"  ·  {e['done']}"
+            self.journey_btn.setText(txt + "  ▾")
+            self.journey_btn.setProperty("st", e["status"])
+        self.journey_btn.style().unpolish(self.journey_btn)
+        self.journey_btn.style().polish(self.journey_btn)
+
+    def _journey_menu(self):
+        from PySide6.QtWidgets import QMenu
+        from core import journey
+        settings = getattr(self.ctl, "settings", None)
+        cur = journey.status_of(settings, self.game_id)
+        m = QMenu(self)
+        for s in journey.STATUSES:
+            a = m.addAction(f"{journey.ICONS[s]}  {tr('jr_' + s)}")
+            a.setCheckable(True)
+            a.setChecked(s == cur)
+            a.triggered.connect(lambda _=False, st=s: self._set_journey(st))
+        if cur:
+            m.addSeparator()
+            m.addAction("✕  " + tr("jr_clear")).triggered.connect(lambda: self._set_journey(""))
+        m.exec(self.journey_btn.mapToGlobal(self.journey_btn.rect().bottomLeft()))
+
+    def _set_journey(self, status):
+        from core import journey
+        settings = getattr(self.ctl, "settings", None)
+        before = journey.status_of(settings, self.game_id)
+        journey.set_status(settings, self.game_id, status)
+        self._show_journey()
+        g = self.ctl.game(self.game_id)
+        if status in journey.DONE and before not in journey.DONE:
+            if self.confetti is None:
+                from ui.pages.extras import Confetti
+                self.confetti = Confetti(self.window())
+            self.confetti.burst(140)
+            sig = getattr(self.ctl, "toast", None)
+            if sig is not None and g is not None:
+                sig.emit(tr("jr_congrats", game=g.title), "success")
+        sig = getattr(self.ctl, "journey_changed", None)
+        if sig is not None:
+            sig.emit()
 
     def _show_rating(self):
         n = fun.ratings(getattr(self.ctl, "settings", None)).get(self.game_id, 0)

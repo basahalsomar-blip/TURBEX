@@ -32,7 +32,9 @@ class LibraryPage(QWidget):
         self.platform = QComboBox()
         self.status = QComboBox()
         for label, val in ((tr("all_status"), ""), (tr("installed"), "installed"), (tr("not_installed"), "missing"),
-                           (tr("favorites"), "fav"), (tr("hidden_games"), "hidden")):
+                           (tr("favorites"), "fav"), (tr("hidden_games"), "hidden"),
+                           ("🎯  " + tr("jr_want"), "j_want"), ("🎮  " + tr("jr_playing"), "j_playing"),
+                           ("✅  " + tr("jr_done_filter"), "j_done"), ("💤  " + tr("jr_dropped"), "j_dropped")):
             self.status.addItem(label, val)
         self.category = QComboBox()
         self.sort = QComboBox()
@@ -149,6 +151,9 @@ class LibraryPage(QWidget):
             games = [g for g in games if not g.installed]
         elif status == "fav":
             games = [g for g in games if g.favorite]
+        elif status and status.startswith("j_"):
+            from core import journey
+            games = journey.filter_games(self.ctl.settings, games, status[2:])
         if cat:
             games = [g for g in games if cat in g.categories]
         sort = self.sort.currentData()
