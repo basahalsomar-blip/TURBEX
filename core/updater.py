@@ -189,12 +189,22 @@ def install(installer: Path) -> None:
     """Start the installer as a silent update. The caller must quit TURBEX right after."""
     if sys.platform != "win32":
         raise UpdateError("upd_err_platform")
-    # Wait a few seconds so TURBEX has exited (and released its mutex) before Setup checks for it.
-    setup = subprocess.list2cmdline([str(installer), "/SILENT", "/SP-", "/NOCANCEL", "/CLOSEAPPLICATIONS", "/UPDATE=1"])
-    # (ping is used as the delay because `timeout` fails without an interactive console)
-    cmd = f'ping -n 4 127.0.0.1 >nul & start "" {setup}'
     flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
-    subprocess.Popen(["cmd.exe", "/d", "/c", cmd], creationflags=flags, close_fds=True)
+    subprocess.Popen(install_command(installer), creationflags=flags, close_fds=True)
+
+
+SETUP_ARGS = "/SILENT /SP- /NOCANCEL /CLOSEAPPLICATIONS /UPDATE=1"
+
+
+def install_command(installer: Path) -> list:
+    """PowerShell command that waits for TURBEX to exit (releasing its mutex), then starts Setup.
+
+    (cmd.exe + `start ""` broke: Popen escapes the inner quotes as \\" which cmd does not
+    understand, so Windows tried to open "\\\\".)"""
+    path = str(installer).replace("'", "''")
+    script = f"Start-Sleep -Seconds 3; Start-Process -FilePath '{path}' -ArgumentList '{SETUP_ARGS}'"
+    return ["powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
+            "-ExecutionPolicy", "Bypass", "-Command", script]
 
 
 def running_installed() -> bool:

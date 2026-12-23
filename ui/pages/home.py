@@ -14,7 +14,7 @@ from ui.widgets.common import HeroBanner, StatTile, h_label, platform_badge
 from ui.widgets.game_grid import GameGrid
 
 
-TOOLS = (("performance", "⚡", "#f59e0b", "#ef4444"), ("protection", "🛡", "#22c55e", "#0ea5e9"),
+TOOLS = (("protection", "🛡", "#22c55e", "#0ea5e9"),
          ("specs", "🖥", "#6366f1", "#a855f7"), ("programs", "▤", "#0ea5e9", "#6366f1"), ("gamers", "🎮", "#8b5cf6", "#ec4899"),
          ("update", "⬆", "#ec4899", "#f97316"))
 
@@ -50,7 +50,7 @@ class ToolCard(QPushButton):
 class HomePage(QScrollArea):
     open_game = Signal(int)
     see_all = Signal(str, str)   # sort key, status filter
-    go = Signal(str)             # open a tool page: performance / protection / specs / programs / update
+    go = Signal(str)             # open a tool page: protection / specs / programs / update
 
     def __init__(self, ctl, palette_fn, parent=None):
         super().__init__(parent)

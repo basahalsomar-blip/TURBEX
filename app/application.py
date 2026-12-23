@@ -133,8 +133,6 @@ class TurbexApp:
             QTimer.singleShot(400, lambda: self.ctl.start_scan(silent=True))
         else:
             QTimer.singleShot(400, self.ctl.fetch_covers)
-        if "--page=performance" in self.argv:
-            QTimer.singleShot(0, self.window.show_performance)
         QTimer.singleShot(6000, self.ctl.auto_check_updates)
         # TURBEX often stays in the tray for days: keep checking (the controller limits it to once per 6 h)
         self._update_timer = QTimer()
@@ -151,7 +149,7 @@ class TurbexApp:
         out = Path(folder)
         out.mkdir(parents=True, exist_ok=True)
         w = self.window
-        pages = [("home", w.home), ("library", w.library), ("stats", w.stats), ("performance", w.performance),
+        pages = [("home", w.home), ("library", w.library), ("stats", w.stats),
                  ("protection", w.protection), ("specs", w.specs), ("programs", w.programs), ("gamers", w.gamers),
                  ("update", w.update_page), ("settings", w.settings_page)]
         if self.ctl.games:

@@ -73,3 +73,17 @@ def test_home_tools_are_translated():
         ToolCard(key, icon, c1, c2)
     for k in ("greet_morning", "greet_afternoon", "greet_evening", "nav_update"):
         assert k in S
+
+
+def test_install_command_has_no_cmd_quoting():
+    """v1.8.0 bug: cmd.exe + start "" got its quotes escaped and Windows tried to open "\\\\"."""
+    import subprocess
+    from pathlib import Path
+    from core import updater
+    args = updater.install_command(Path(r"C:\Users\O'Neil\AppData\Local\Temp\TURBEX-update\TURBEX-Setup-1.8.1.exe"))
+    assert args[0] == "powershell.exe" and "cmd.exe" not in args
+    script = args[-1]
+    assert "Start-Process -FilePath 'C:\\Users\\O''Neil\\AppData" in script
+    assert f"-ArgumentList '{updater.SETUP_ARGS}'" in script and '"' not in script
+    line = subprocess.list2cmdline(args)
+    assert '\\"' not in line
