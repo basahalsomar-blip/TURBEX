@@ -20,6 +20,7 @@ from ui.pages.chat import ChatPage
 from ui.pages.gamers import GamersPage
 from ui.pages.home import HomePage
 from ui.pages.library import LibraryPage
+from ui.pages.people import LockOverlay, PeoplePage
 from ui.pages.performance import PerformancePage
 from ui.pages.programs import ProgramsPage
 from ui.pages.protection import ProtectionPage
@@ -28,6 +29,8 @@ from ui.pages.specs import SpecsPage
 from ui.pages.stats import StatsPage
 from ui.pages.update_page import UpdatePage
 from ui.widgets.common import ToastHost, fade_in
+from ui.chat_net import my_identity
+from ui.moderation_net import ModerationManager
 
 WM_NCRBUTTONDOWN, WM_NCRBUTTONUP, HTCLOSE = 0x00A4, 0x00A5, 20
 
@@ -97,11 +100,12 @@ class MainWindow(QMainWindow):
         self.nav_buttons = {}
         # button id == page index in the stack (see the page list below)
         NAV = {"nav_home": (0, "⌂"), "nav_library": (1, "▦"), "nav_stats": (2, "◔"), "nav_chat": (3, "💬"),
-               "nav_protect": (4, "🛡"), "nav_specs": (5, "🖥"), "nav_programs": (6, "▤"), "nav_gamers": (7, "🎮"), "nav_build": (8, "🧩"),
+               "nav_protect": (4, "🛡"), "nav_specs": (5, "🖥"), "nav_programs": (6, "▤"), "nav_gamers": (7, "🎮"), "nav_build": (8, "🧩"), "nav_people": (13, "👥"),
                "nav_update": (9, "⬆")}
         self.PAGE = {"chat": 3, "protection": 4, "specs": 5, "programs": 6, "gamers": 7, "build": 8, "update": 9,
                      "settings": 10,
-                     "performance": 11}     # hidden page: right-click the window's close (X) button
+                     "performance": 11,     # hidden page: right-click the window's close (X) button
+                     "people": 13}          # owner / honor only (Ctrl+Shift+O opens it for the owner's first sign-in)
 
         def nav_button(key):
             idx, icon = NAV[key]
@@ -115,7 +119,7 @@ class MainWindow(QMainWindow):
             return b
 
         for section, keys in (("nav_sec_play", ("nav_home", "nav_library", "nav_stats", "nav_chat")),
-                              ("nav_sec_tools", ("nav_protect", "nav_specs", "nav_programs", "nav_gamers", "nav_build"))):
+                              ("nav_sec_tools", ("nav_protect", "nav_specs", "nav_programs", "nav_gamers", "nav_build", "nav_people"))):
             lab = QLabel(tr(section))
             lab.setObjectName("SectionLabel")
             sv.addWidget(lab)
@@ -187,6 +191,13 @@ class MainWindow(QMainWindow):
         top.addWidget(gear)
         cv.addLayout(top)
 
+        # app-wide moderation lives on the controller, so it survives a window rebuild (language change)
+        self.mod = getattr(ctl, "moderation", None)
+        if self.mod is None:
+            self.mod = ctl.moderation = ModerationManager(ctl, my_identity(ctl.settings), ctl)
+            import os
+            if "PYTEST_CURRENT_TEST" not in os.environ:
+                self.mod.start()
         self.stack = QStackedWidget()
         self.home = HomePage(ctl, pal_fn)
         self.library = LibraryPage(ctl, pal_fn)
@@ -201,9 +212,11 @@ class MainWindow(QMainWindow):
         self.settings_page = SettingsPage(ctl)
         self.performance = PerformancePage(ctl)
         self.details = DetailsPage(ctl, pal_fn)
+        self.people = PeoplePage(ctl, self.mod)
         # order == nav button ids / self.PAGE
         for p in (self.home, self.library, self.stats, self.chat, self.protection, self.specs, self.programs,
-                  self.gamers, self.build, self.update_page, self.settings_page, self.performance, self.details):
+                  self.gamers, self.build, self.update_page, self.settings_page, self.performance, self.details,
+                  self.people):
             self.stack.addWidget(p)
         cv.addWidget(self.stack, 1)
         h.addWidget(content, 1)
@@ -223,6 +236,13 @@ class MainWindow(QMainWindow):
         self.palette_popup.open_game.connect(self.open_details)
         self.palette_popup.play_game.connect(lambda gid: ctl.play(gid, self))
         self.toasts = ToastHost(root)
+        self.lock = LockOverlay(root)
+        self.mod.lock.connect(self.lock.set_state)
+        self.mod.changed.connect(self._people_visible)
+        self._people_visible()
+        if self.mod.state[0] != "ok":
+            QTimer.singleShot(0, lambda: self.lock.set_state(*self.mod.state))
+        QShortcut(QKeySequence("Ctrl+Shift+O"), self, lambda: self.go("people"))
 
         ctl.toast.connect(self.toast)
         ctl.scan_state.connect(self._scan_state)
@@ -523,8 +543,15 @@ class MainWindow(QMainWindow):
         e.accept()
         QApplication.instance().quit()
 
+    def _people_visible(self):
+        """Only the owner and honor holders see the People page in the sidebar."""
+        b = self.nav_buttons.get("nav_people")
+        if b is not None:
+            b.setVisible(self.mod.can_see())
+
     def resizeEvent(self, e):
         super().resizeEvent(e)
+        self.lock.resize_to_parent()
         if self.palette_popup.isVisible():
             self.palette_popup.open()
         self.toasts.layout()

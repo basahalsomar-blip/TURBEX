@@ -36,6 +36,7 @@ MAX_AUDIO = 4096                         # base64 chars in one voice frame
 AUDIO_PER_SEC = 120                      # frames a connection may send each second
 ACTIONS = ("honor", "unhonor", "mute", "unmute", "timeout", "kick", "ban", "unban", "vkick")
 FOREVER = -1.0
+APP_ACTIONS = ("app_timeout", "app_untimeout")   # honor holders -> owner's app (app-wide, see core/moderation.py)
 
 _ID = re.compile(r"[A-Za-z0-9_-]{8,64}")
 _CHAN = re.compile(r"[\w-]{1,20}")
@@ -261,6 +262,20 @@ class ChatCore:
         self.dirty = True
         return [Out("*", {"t": "msg", "msg": msg})]
 
+    def _app_mod(self, conn, d) -> List[Out]:
+        """An app-wide timeout from an honor holder: handed to the owner's app, which checks it and saves it."""
+        mid = self.conns[conn]
+        target = str(d.get("target") or "")
+        if not _ID.fullmatch(target):
+            return self._err(conn, "no_member")
+        owner = self.conns_of(self.owner_id)
+        if not owner:
+            return self._err(conn, "owner_offline")
+        minutes = d.get("minutes")
+        req = {"t": "app_mod", "action": d["action"][4:], "target": target, "by": mid,
+               "minutes": minutes if isinstance(minutes, int) else None, "name": str(d.get("name") or "")[:40]}
+        return [Out(c, req) for c in owner] + [Out(conn, {"t": "notice", "code": "app_mod_sent"})]
+
     def _audio(self, conn, d) -> List[Out]:
         """Relay one voice frame to everyone else in the sender's room. Muted / timed-out people are silent."""
         mid = self.conns[conn]
@@ -282,6 +297,8 @@ class ChatCore:
                 for c in self.conns_of(other)]
 
     def _mod(self, conn, d) -> List[Out]:
+        if d.get("action") in APP_ACTIONS:
+            return self._app_mod(conn, d)
         if not self.is_leader(conn):
             return self._err(conn, "not_leader")
         action, target = d.get("action"), str(d.get("target") or "")

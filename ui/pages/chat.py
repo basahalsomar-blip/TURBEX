@@ -136,6 +136,9 @@ class ChatPage(QWidget):
         self.voice.frame.connect(lambda b64: self.client.send({"t": "a", "d": b64}))
         self.voice.speaking.connect(self._on_speaking)
         self.voice.failed.connect(lambda code: self._system(tr("ch_voice_" + code)))
+        self.moderation = getattr(ctl, "moderation", None)
+        if self.moderation is not None:
+            self.moderation.honor_send = self._send_to_owner
         self.me = {"id": self.my_id, "role": ""}
         self.channels, self.history, self.members, self.bans = [], {}, [], []
         self.voice_rooms, self.voice_order = {}, []
@@ -489,6 +492,10 @@ class ChatPage(QWidget):
         t = d.get("t")
         if t == "a":
             self.voice.push(str(d.get("f", "")), d.get("d", ""))
+        elif t == "app_mod":
+            if self.moderation is not None and self.server is not None:
+                self.moderation.act(str(d.get("action", "")), str(d.get("target", "")), d.get("minutes"),
+                                    str(d.get("name", "")), actor=str(d.get("by", "")))
         elif t == "welcome":
             self.me = {"id": d.get("you"), "role": d.get("role"), "name": d.get("name")}
             self.channels = list(d.get("channels") or [])
@@ -519,6 +526,8 @@ class ChatPage(QWidget):
             self._render_members()
             self._render_channels()
             self._render_me()
+            if self.moderation is not None and self.server is not None:
+                self.moderation.add_people({m["id"]: m.get("name", "?") for m in self.members if m.get("id")})
             self._update_input()
         elif t == "voice":
             self.voice_order = list(d.get("order") or [])
@@ -569,6 +578,13 @@ class ChatPage(QWidget):
         toast = getattr(self.ctl, "toast", None)
         if toast is not None:
             toast.emit(text, kind)
+
+    def _send_to_owner(self, payload: dict) -> bool:
+        """Honor holders: app-wide timeouts go to the owner through the chat (only while connected)."""
+        if self.stack.currentIndex() != 1:
+            return False
+        self.client.send(payload)
+        return True
 
     # ------------------------------------------------------------------ voice
     def join_voice(self, room):

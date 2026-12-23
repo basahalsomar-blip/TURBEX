@@ -89,6 +89,7 @@ QPushButton#ToolCard:hover {{ border-color: {p.accent}; background: {acc_soft}; 
 QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}
 #ToolTitle {{ font-size: 11pt; font-weight: 800; }}
 QPushButton#IconBtn {{ padding: 0; font-size: 13pt; border-radius: 19px; }}
+#LockOverlay {{ background: {p.bg}; }}
 /* ---------- chat (Discord style) */
 #ChatSide {{ background: {_mix(p.sidebar, p.bg, 0.4)}; border: 1px solid {p.border}; }}
 #ChatMain {{ background: {p.surface}; border-top: 1px solid {p.border}; border-bottom: 1px solid {p.border}; }}
