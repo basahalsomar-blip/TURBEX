@@ -1,0 +1,320 @@
+"""Fun pages in the sidebar: the Lucky wheel (spins to pick one of your games) and the Wishlist."""
+from __future__ import annotations
+
+import math
+import random
+
+from PySide6.QtCore import QEasingCurve, QPointF, QRectF, Qt, QUrl, QVariantAnimation, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QPainter, QPainterPath, QPen, QPolygonF
+from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea,
+                               QVBoxLayout, QWidget)
+
+from app.i18n import tr
+from core import wishlist
+from ui.widgets.common import h_label
+
+WHEEL_COLORS = ("#7c5cff", "#ff5c8a", "#22c55e", "#f59e0b", "#06b6d4", "#e5484d", "#a855f7", "#14b8a6",
+                "#f97316", "#3b82f6", "#ec4899", "#84cc16")
+MAX_SLICES = 12
+
+
+def pick_slices(games, n: int = MAX_SLICES, rng=random) -> list:
+    """Up to n installed games (id, title) for the wheel; random sample when there are more."""
+    inst = [(g.id, g.title) for g in games if getattr(g, "installed", False)]
+    return rng.sample(inst, n) if len(inst) > n else inst
+
+
+def winner_index(angle: float, count: int) -> int:
+    """Which slice is under the pointer (at the top) after the wheel turned `angle` degrees clockwise."""
+    if count <= 0:
+        return -1
+    span = 360.0 / count
+    at = (-angle) % 360.0           # slice start angles are measured clockwise from the top
+    return int(at // span) % count
+
+
+class Wheel(QWidget):
+    def __init__(self, palette_fn):
+        super().__init__()
+        self.palette_fn = palette_fn
+        self.items: list = []
+        self.angle = 0.0
+        self.setMinimumSize(380, 380)
+
+    def set_items(self, items):
+        self.items = items
+        self.update()
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pal = self.palette_fn()
+        side = min(self.width(), self.height()) - 30
+        cx, cy = self.width() / 2, self.height() / 2 + 10
+        r = side / 2
+        rect = QRectF(cx - r, cy - r, side, side)
+        n = len(self.items)
+        if n == 0:
+            p.setPen(QPen(QColor(pal.border), 3))
+            p.drawEllipse(rect)
+        f = QFont(self.font())
+        f.setPointSizeF(9 if n > 8 else 10)
+        f.setBold(True)
+        p.setFont(f)
+        span = 360.0 / max(1, n)
+        for i, (_gid, title) in enumerate(self.items):
+            start = self.angle + i * span                   # clockwise from the top
+            path = QPainterPath()
+            path.moveTo(cx, cy)
+            # Qt angles: counter-clockwise from 3 o'clock
+            path.arcTo(rect, 90 - start, -span)
+            path.closeSubpath()
+            p.fillPath(path, QColor(WHEEL_COLORS[i % len(WHEEL_COLORS)]))
+            p.setPen(QPen(QColor(pal.bg), 2))
+            p.drawPath(path)
+            mid = math.radians(start + span / 2)
+            p.save()
+            p.translate(cx + math.sin(mid) * r * 0.58, cy - math.cos(mid) * r * 0.58)
+            p.rotate(start + span / 2 - 90)
+            p.setPen(QColor("white"))
+            text = p.fontMetrics().elidedText(title, Qt.TextElideMode.ElideRight, int(r * 0.7))
+            p.drawText(QRectF(-r * 0.36, -12, r * 0.72, 24), Qt.AlignmentFlag.AlignCenter, text)
+            p.restore()
+        # hub
+        p.setBrush(QColor(pal.surface))
+        p.setPen(QPen(QColor(pal.accent), 4))
+        p.drawEllipse(QPointF(cx, cy), 26, 26)
+        p.setPen(QColor(pal.text))
+        p.drawText(QRectF(cx - 26, cy - 26, 52, 52), Qt.AlignmentFlag.AlignCenter, "🎲")
+        # pointer
+        tip = QPolygonF([QPointF(cx - 14, cy - r - 16), QPointF(cx + 14, cy - r - 16), QPointF(cx, cy - r + 10)])
+        p.setBrush(QColor(pal.text))
+        p.setPen(QPen(QColor(pal.bg), 2))
+        p.drawPolygon(tip)
+
+
+class WheelPage(QScrollArea):
+    open_game = Signal(int)
+
+    def __init__(self, ctl, palette_fn, parent=None):
+        super().__init__(parent)
+        self.ctl = ctl
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        body = QWidget()
+        self.setWidget(body)
+        v = QVBoxLayout(body)
+        v.setContentsMargins(32, 8, 32, 24)
+        v.setSpacing(12)
+        v.addWidget(h_label("🎡  " + tr("wheel_title"), "H1"))
+        sub = QLabel(tr("wheel_sub"))
+        sub.setObjectName("Muted")
+        sub.setWordWrap(True)
+        v.addWidget(sub)
+        self.wheel = Wheel(palette_fn)
+        v.addWidget(self.wheel, 1, Qt.AlignmentFlag.AlignHCenter)
+        self.result = QLabel()
+        self.result.setObjectName("H2")
+        self.result.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        v.addWidget(self.result)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        self.spin_btn = QPushButton("🎡  " + tr("wheel_spin"))
+        self.spin_btn.setObjectName("Primary")
+        self.spin_btn.clicked.connect(self.spin)
+        self.shuffle_btn = QPushButton("🔀  " + tr("wheel_shuffle"))
+        self.shuffle_btn.clicked.connect(self.reload)
+        self.play_btn = QPushButton("▶  " + tr("play"))
+        self.play_btn.clicked.connect(self._play)
+        self.info_btn = QPushButton("ℹ  " + tr("details"))
+        self.info_btn.clicked.connect(lambda: self.picked and self.open_game.emit(self.picked))
+        for b in (self.spin_btn, self.shuffle_btn, self.play_btn, self.info_btn):
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            row.addWidget(b)
+        row.addStretch(1)
+        v.addLayout(row)
+        self.picked = None
+        self.anim = QVariantAnimation(self)
+        self.anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self.anim.valueChanged.connect(self._turn)
+        self.anim.finished.connect(self._landed)
+        self._show_buttons(False)
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if not self.wheel.items:
+            self.reload()
+
+    def reload(self):
+        self.wheel.set_items(pick_slices(list(getattr(self.ctl, "games", []) or [])))
+        self.picked = None
+        self._show_buttons(False)
+        enough = len(self.wheel.items) >= 2
+        self.spin_btn.setEnabled(enough)
+        self.result.setText("" if enough else tr("wheel_need"))
+
+    def spin(self):
+        if len(self.wheel.items) < 2 or self.anim.state() == QVariantAnimation.State.Running:
+            return
+        self._show_buttons(False)
+        self.result.setText("…")
+        start = self.wheel.angle % 360
+        self.anim.setStartValue(start)
+        self.anim.setEndValue(start + 360 * random.randint(5, 8) + random.uniform(0, 360))
+        self.anim.setDuration(4200)
+        self.anim.start()
+
+    def _turn(self, value):
+        self.wheel.angle = float(value)
+        self.wheel.update()
+
+    def _landed(self):
+        i = winner_index(self.wheel.angle, len(self.wheel.items))
+        if i < 0:
+            return
+        gid, title = self.wheel.items[i]
+        self.picked = gid
+        self.result.setText("🎉  " + tr("wheel_result", name=title))
+        self._show_buttons(True)
+
+    def _show_buttons(self, on):
+        self.play_btn.setVisible(on)
+        self.info_btn.setVisible(on)
+
+    def _play(self):
+        if self.picked:
+            self.ctl.play(self.picked, self)
+
+
+class WishlistPage(QScrollArea):
+    changed = Signal()
+
+    def __init__(self, ctl, parent=None):
+        super().__init__(parent)
+        self.ctl = ctl
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        body = QWidget()
+        self.setWidget(body)
+        v = QVBoxLayout(body)
+        v.setContentsMargins(32, 8, 32, 24)
+        v.setSpacing(12)
+        v.addWidget(h_label("📝  " + tr("wish_title"), "H1"))
+        sub = QLabel(tr("wish_sub"))
+        sub.setObjectName("Muted")
+        sub.setWordWrap(True)
+        v.addWidget(sub)
+        add = QFrame()
+        add.setObjectName("Card")
+        al = QHBoxLayout(add)
+        al.setContentsMargins(14, 12, 14, 12)
+        self.name = QLineEdit()
+        self.name.setPlaceholderText(tr("wish_name_ph"))
+        self.name.returnPressed.connect(self._add)
+        self.prio = QComboBox()
+        for p in wishlist.PRIORITIES:
+            self.prio.addItem(tr("wish_prio_" + p), p)
+        self.prio.setCurrentIndex(1)
+        self.note = QLineEdit()
+        self.note.setPlaceholderText(tr("wish_note_ph"))
+        self.note.returnPressed.connect(self._add)
+        ab = QPushButton("＋  " + tr("wish_add"))
+        ab.setObjectName("Primary")
+        ab.setCursor(Qt.CursorShape.PointingHandCursor)
+        ab.clicked.connect(self._add)
+        al.addWidget(self.name, 3)
+        al.addWidget(self.prio)
+        al.addWidget(self.note, 3)
+        al.addWidget(ab)
+        v.addWidget(add)
+        self.count = QLabel()
+        self.count.setObjectName("Muted")
+        v.addWidget(self.count)
+        self.list_box = QVBoxLayout()
+        self.list_box.setSpacing(8)
+        v.addLayout(self.list_box)
+        v.addStretch(1)
+        self.items = wishlist.load(ctl.settings)
+        self._fill()
+
+    def _save(self):
+        wishlist.save(self.ctl.settings, self.items)
+        self._fill()
+        self.changed.emit()
+
+    def _add(self):
+        name = self.name.text().strip()
+        if not name:
+            return
+        before = len(self.items)
+        self.items = wishlist.add(self.items, name, self.prio.currentData(), self.note.text().strip())
+        if len(self.items) == before:
+            self.ctl.toast.emit(tr("wish_exists"), "info")
+            return
+        self.name.clear()
+        self.note.clear()
+        self._save()
+        self.ctl.toast.emit(tr("wish_added", name=name), "success")
+
+    def _fill(self):
+        while self.list_box.count():
+            it = self.list_box.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        items = wishlist.sorted_items(self.items)
+        got = sum(1 for i in items if i["done"])
+        self.count.setText(tr("wish_count", n=len(items), got=got) if items else tr("wish_empty"))
+        for it in items:
+            self.list_box.addWidget(self._row(it))
+
+    def _row(self, it) -> QWidget:
+        row = QFrame()
+        row.setObjectName("Card")
+        h = QHBoxLayout(row)
+        h.setContentsMargins(14, 10, 14, 10)
+        h.setSpacing(10)
+        icon = {"high": "🔥", "normal": "⭐", "low": "💤"}[it["priority"]]
+        tv = QVBoxLayout()
+        tv.setSpacing(2)
+        t = QLabel(("✅  " if it["done"] else icon + "  ") + it["name"])
+        t.setObjectName("H2")
+        if it["done"]:
+            f = t.font()
+            f.setStrikeOut(True)
+            t.setFont(f)
+        tv.addWidget(t)
+        if it["note"]:
+            n = QLabel(it["note"])
+            n.setObjectName("Muted")
+            n.setWordWrap(True)
+            tv.addWidget(n)
+        h.addLayout(tv, 1)
+        for store, label in (("steam", "Steam"), ("epic", "Epic"), ("xbox", "Xbox")):
+            b = QPushButton(label)
+            b.setToolTip(tr("wish_search", store=label))
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _=False, s=store, nm=it["name"]:
+                              QDesktopServices.openUrl(QUrl(wishlist.store_url(s, nm))))
+            h.addWidget(b)
+        done = QPushButton("↩" if it["done"] else "✓")
+        done.setObjectName("IconBtn")
+        done.setFixedSize(34, 34)
+        done.setToolTip(tr("wish_undo") if it["done"] else tr("wish_got"))
+        done.clicked.connect(lambda _=False, nm=it["name"]: self._toggle(nm))
+        rm = QPushButton("🗑")
+        rm.setObjectName("IconBtn")
+        rm.setFixedSize(34, 34)
+        rm.setToolTip(tr("wish_remove"))
+        rm.clicked.connect(lambda _=False, nm=it["name"]: self._remove(nm))
+        for b in (done, rm):
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            h.addWidget(b)
+        return row
+
+    def _toggle(self, name):
+        self.items = wishlist.toggle_done(self.items, name)
+        self._save()
+
+    def _remove(self, name):
+        self.items = wishlist.remove(self.items, name)
+        self._save()
