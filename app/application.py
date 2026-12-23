@@ -133,6 +133,8 @@ class TurbexApp:
             QTimer.singleShot(400, lambda: self.ctl.start_scan(silent=True))
         else:
             QTimer.singleShot(400, self.ctl.fetch_covers)
+        if "--page=performance" in self.argv:      # relaunched as admin from the Performance page
+            QTimer.singleShot(0, self.window.show_performance)
         QTimer.singleShot(6000, self.ctl.auto_check_updates)
         # TURBEX often stays in the tray for days: keep checking (the controller limits it to once per 6 h)
         self._update_timer = QTimer()

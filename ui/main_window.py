@@ -18,6 +18,7 @@ from ui.pages.details import DetailsPage
 from ui.pages.gamers import GamersPage
 from ui.pages.home import HomePage
 from ui.pages.library import LibraryPage
+from ui.pages.performance import PerformancePage
 from ui.pages.programs import ProgramsPage
 from ui.pages.protection import ProtectionPage
 from ui.pages.settings_page import SettingsPage
@@ -25,6 +26,8 @@ from ui.pages.specs import SpecsPage
 from ui.pages.stats import StatsPage
 from ui.pages.update_page import UpdatePage
 from ui.widgets.common import ToastHost, fade_in
+
+WM_NCRBUTTONDOWN, WM_NCRBUTTONUP, HTCLOSE = 0x00A4, 0x00A5, 20
 
 
 def dark_titlebar(win, dark=True):
@@ -93,7 +96,8 @@ class MainWindow(QMainWindow):
         # button id == page index in the stack (see the page list below)
         NAV = {"nav_home": (0, "⌂"), "nav_library": (1, "▦"), "nav_stats": (2, "◔"),
                "nav_protect": (3, "🛡"), "nav_specs": (4, "🖥"), "nav_programs": (5, "▤"), "nav_gamers": (6, "🎮"), "nav_update": (7, "⬆")}
-        self.PAGE = {"protection": 3, "specs": 4, "programs": 5, "gamers": 6, "update": 7, "settings": 8}
+        self.PAGE = {"protection": 3, "specs": 4, "programs": 5, "gamers": 6, "update": 7, "settings": 8,
+                     "performance": 9}      # hidden page: right-click the window's close (X) button
 
         def nav_button(key):
             idx, icon = NAV[key]
@@ -189,10 +193,11 @@ class MainWindow(QMainWindow):
         self.gamers = GamersPage(ctl)
         self.update_page = UpdatePage(ctl)
         self.settings_page = SettingsPage(ctl)
+        self.performance = PerformancePage(ctl)
         self.details = DetailsPage(ctl, pal_fn)
         # order == nav button ids / self.PAGE
         for p in (self.home, self.library, self.stats, self.protection, self.specs, self.programs,
-                  self.gamers, self.update_page, self.settings_page, self.details):
+                  self.gamers, self.update_page, self.settings_page, self.performance, self.details):
             self.stack.addWidget(p)
         cv.addWidget(self.stack, 1)
         h.addWidget(content, 1)
@@ -257,6 +262,25 @@ class MainWindow(QMainWindow):
             b.setChecked(False)
         if idx == 1 and not set_button:
             self.library.set_view(status="")
+
+    def show_performance(self):
+        if self.isMinimized():
+            self.showNormal()
+        self.go("performance")
+
+    def nativeEvent(self, event_type, message):
+        """Secret: a right-click on the title bar's close (X) button opens the hidden Performance page."""
+        if sys.platform == "win32" and event_type == b"windows_generic_MSG":
+            try:
+                import ctypes.wintypes
+                msg = ctypes.wintypes.MSG.from_address(int(message))
+                if msg.message in (WM_NCRBUTTONDOWN, WM_NCRBUTTONUP) and msg.wParam == HTCLOSE:
+                    if msg.message == WM_NCRBUTTONUP:
+                        QTimer.singleShot(0, self.show_performance)
+                    return True, 0          # swallow it: no system menu
+            except Exception:
+                pass
+        return super().nativeEvent(event_type, message)
 
     def go(self, key):
         idx = self.PAGE[key]
