@@ -8,9 +8,9 @@ a = Analysis(
     [str(root / "main.py")],
     pathex=[str(root)],
     datas=[(str(root / "assets"), "assets")],
-    hiddenimports=["PySide6.QtSvg", "PySide6.QtNetwork"],
+    hiddenimports=["PySide6.QtSvg", "PySide6.QtNetwork", "PySide6.QtMultimedia"],
     excludes=["tkinter", "pytest", "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.Qt3DCore",
-              "PySide6.QtQuick", "PySide6.QtQml", "PySide6.QtMultimedia", "PySide6.QtPdf", "PySide6.QtCharts",
+              "PySide6.QtQuick", "PySide6.QtQml", "PySide6.QtPdf", "PySide6.QtCharts",
               "PySide6.QtDataVisualization", "PySide6.QtGraphs"],
     noarchive=False,
 )

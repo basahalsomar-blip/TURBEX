@@ -89,6 +89,30 @@ QPushButton#ToolCard:hover {{ border-color: {p.accent}; background: {acc_soft}; 
 QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}
 #ToolTitle {{ font-size: 11pt; font-weight: 800; }}
 QPushButton#IconBtn {{ padding: 0; font-size: 13pt; border-radius: 19px; }}
+/* ---------- chat (Discord style) */
+#ChatSide {{ background: {_mix(p.sidebar, p.bg, 0.4)}; border: 1px solid {p.border}; }}
+#ChatMain {{ background: {p.surface}; border-top: 1px solid {p.border}; border-bottom: 1px solid {p.border}; }}
+#ChatHead {{ border-bottom: 1px solid {p.border}; }}
+#ChatServerName {{ font-size: 11pt; font-weight: 800; }}
+#ChatChannelName {{ font-size: 12pt; font-weight: 800; }}
+QListWidget#ChatList {{ background: transparent; border: none; padding: 4px 6px; }}
+QListWidget#ChatList::item {{ padding: 5px 8px; border-radius: 6px; margin: 1px 0; }}
+QListWidget#ChatList::item:hover {{ background: {soft(p.text, 0.06)}; }}
+QListWidget#ChatList::item:selected {{ background: {soft(p.text, 0.11)}; color: {p.text}; }}
+QTextBrowser#ChatView {{ background: transparent; border: none; padding: 4px 16px; font-size: 10.5pt; }}
+#ChatInputBox {{ background: {p.surface2}; border-radius: 10px; }}
+QLineEdit#ChatInput {{ background: transparent; border: none; padding: 8px 2px; font-size: 10.5pt; }}
+QPushButton#ChatSend {{ background: {p.accent}; color: {on_acc}; border: none; border-radius: 8px; }}
+QPushButton#ChatSend:disabled {{ background: {p.surface}; color: {p.muted}; }}
+QPushButton#ChatIconBtn {{ background: transparent; border: none; border-radius: 6px; padding: 0 6px; }}
+QPushButton#ChatIconBtn:hover {{ background: {soft(p.text, 0.1)}; }}
+QPushButton#ChatIconBtn:checked {{ background: {soft('#ed4245', 0.25)}; }}
+#ChatUser {{ background: {_mix(p.sidebar, p.bg, 0.75)}; border-top: 1px solid {p.border}; }}
+#ChatMeName {{ font-weight: 800; }}
+#ChatVoiceBar {{ background: {_mix(p.sidebar, p.bg, 0.6)}; border-top: 1px solid {p.border}; }}
+#ChatVoiceOn {{ color: #23a55a; font-weight: 800; }}
+QPushButton#ChatHangup {{ background: transparent; border: none; border-radius: 6px; }}
+QPushButton#ChatHangup:hover {{ background: {soft('#ed4245', 0.3)}; }}
 /* ---------- gamers (Store library style rows) */
 #AppRow {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 8px; }}
 #AppRow:hover {{ background: {p.surface2}; border-color: {soft(p.accent, 0.5)}; }}

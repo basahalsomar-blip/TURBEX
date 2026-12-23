@@ -253,3 +253,86 @@ def test_chat_page_builds():
     p.on_closed("kicked")
     assert p.stack.currentIndex() == 0 and p.status.text()
     _dispose(QApplication.instance(), p)
+
+
+# ---------------------------------------------------------------------------------------------- voice
+def test_voice_rooms_relay_audio_only_inside_the_room(srv):
+    out = srv.handle("a", {"t": "vjoin", "room": "lounge"})
+    assert payloads(out, "*", "voice")[0]["rooms"]["lounge"] == [A]
+    srv.handle("b", {"t": "vjoin", "room": "lounge"})
+    srv.handle("L", {"t": "vjoin", "room": "gaming"})
+    out = srv.handle("a", {"t": "a", "d": "QUJD"})
+    assert [o.to for o in out] == ["b"] and out[0].payload == {"t": "a", "f": A, "d": "QUJD"}
+    assert srv.handle("a", {"t": "a", "d": "x" * (chat.MAX_AUDIO + 1)}) == []
+    assert payloads(srv.handle("a", {"t": "vjoin", "room": "nope"}), "a", "error")[0]["code"] == "no_channel"
+    srv.handle("b", {"t": "vleave"})
+    assert srv.handle("a", {"t": "a", "d": "QUJD"}) == []               # alone in the room
+
+
+def test_muted_people_are_silent_in_voice_and_vkick(srv):
+    srv.handle("a", {"t": "vjoin", "room": "lounge"})
+    srv.handle("b", {"t": "vjoin", "room": "lounge"})
+    srv.handle("L", {"t": "mod", "action": "timeout", "target": A, "minutes": 1})
+    assert srv.handle("a", {"t": "a", "d": "QUJD"}) == []
+    out = srv.handle("L", {"t": "mod", "action": "vkick", "target": B})
+    assert payloads(out, "b", "notice")[0]["code"] == "vkicked"
+    assert B not in srv.voice
+    assert payloads(srv.handle("L", {"t": "mod", "action": "vkick", "target": B}), "L",
+                    "error")[0]["code"] == "not_in_voice"
+
+
+def test_voice_left_on_disconnect_and_ban_and_audio_rate(srv):
+    srv.handle("a", {"t": "vjoin", "room": "lounge"})
+    srv.handle("b", {"t": "vjoin", "room": "lounge"})
+    sent = sum(1 for _ in range(chat.AUDIO_PER_SEC + 20) if srv.handle("a", {"t": "a", "d": "QUJD"}))
+    assert sent == chat.AUDIO_PER_SEC
+    srv.clock.t += 1.0
+    assert srv.handle("a", {"t": "a", "d": "QUJD"})
+    out = srv.disconnect("b")
+    assert B not in payloads(out, "*", "voice")[0]["rooms"]["lounge"]
+    srv.handle("L", {"t": "mod", "action": "ban", "target": A})
+    assert A not in srv.voice
+
+
+def test_voice_room_add_delete_and_saved(srv):
+    srv.handle("L", {"t": "chan_add", "name": "Squad", "voice": True})
+    assert "squad" in srv.voice_rooms and "squad" not in srv.channels
+    srv.handle("a", {"t": "vjoin", "room": "squad"})
+    again = ChatCore(LEADER_ID, "x", state=srv.save())
+    assert "squad" in again.voice_rooms
+    srv.handle("L", {"t": "chan_del", "name": "squad", "voice": True})
+    assert "squad" not in srv.voice_rooms and A not in srv.voice
+
+
+def test_voice_audio_helpers():
+    from array import array
+    from ui import voice
+    silent = bytes(voice.FRAME_BYTES)
+    loud = array("h", [8000, -8000] * (voice.SAMPLES // 2)).tobytes()
+    assert voice.rms(silent) == 0 and voice.rms(loud) > voice.GATE
+    g = voice.VoiceGate(hang=2)
+    assert not g.feed(silent) and g.feed(loud) and g.feed(silent) and g.feed(silent) and not g.feed(silent)
+    big = array("h", [30000] * voice.SAMPLES).tobytes()
+    mixed = array("h")
+    mixed.frombytes(voice.mix([big, big]))
+    assert mixed[0] == 32767                                           # clipped, no overflow
+    mx = voice.Mixer()
+    mx.push("p", loud, now=10.0)
+    assert mx.pull() is None                                           # waits for PRIME frames
+    mx.push("p", loud, now=10.0)
+    assert mx.pull() == loud and mx.pull() == loud and mx.pull() is None
+    assert mx.speaking(now=10.1) == {"p"} and mx.speaking(now=11) == set()
+    mx.push("p", b"short")
+    assert len(mx.queues["p"]) == 0
+
+
+def test_chat_avatars_and_grouping():
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from ui.pages.chat import avatar_image, messages_html
+    img = avatar_image("Sara", "#5865f2", 40)
+    assert img.width() == 40 and not img.isNull()
+    msgs = [{"from": A, "name": "A", "text": "1", "ts": 100}, {"from": A, "name": "A", "text": "2", "ts": 160},
+            {"from": B, "name": "B", "text": "3", "ts": 170}]
+    out = messages_html(msgs)
+    assert out.count("<img") == 2                                      # second message grouped under the first

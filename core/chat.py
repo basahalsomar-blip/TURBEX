@@ -7,10 +7,12 @@ client -> server
   {"t": "msg", "ch", "text"}
   {"t": "mod", "action", "target", "minutes"?}         leader only: honor / unhonor / mute / unmute / timeout /
                                                         kick / ban / unban
-  {"t": "chan_add", "name"} / {"t": "chan_del", "name"} leader only
+  {"t": "chan_add", "name", "voice"?} / {"t": "chan_del", "name", "voice"?}   leader only
+  {"t": "vjoin", "room"} / {"t": "vleave"}            voice rooms
+  {"t": "a", "d"}                                      one voice frame (base64 PCM), relayed to the same room
 
 server -> client
-  welcome, msg, members, channels, bans (leader only), notice, error, bye
+  welcome, msg, members, channels, voice, a, bans (leader only), notice, error, bye
 """
 from __future__ import annotations
 
@@ -29,7 +31,10 @@ MAX_CHANNELS = 20
 RATE_N, RATE_SEC = 5, 3.0
 TIMEOUTS = (1, 5, 10, 60, 1440)          # minutes
 DEFAULT_CHANNELS = ["general", "games", "clips"]
-ACTIONS = ("honor", "unhonor", "mute", "unmute", "timeout", "kick", "ban", "unban")
+DEFAULT_VOICE = ["lounge", "gaming"]
+MAX_AUDIO = 4096                         # base64 chars in one voice frame
+AUDIO_PER_SEC = 120                      # frames a connection may send each second
+ACTIONS = ("honor", "unhonor", "mute", "unmute", "timeout", "kick", "ban", "unban", "vkick")
 FOREVER = -1.0
 
 _ID = re.compile(r"[A-Za-z0-9_-]{8,64}")
@@ -70,6 +75,9 @@ class ChatCore:
         self.ips: Dict[object, str] = {}
         self.rate: Dict[object, deque] = {}
         self.closing: set = set()                      # connections being dropped: ignore what they send
+        self.voice_rooms: List[str] = list(DEFAULT_VOICE)
+        self.voice: Dict[str, str] = {}                 # member id -> voice room they are in
+        self.arate: Dict[object, list] = {}             # connection -> [window start, frames]
         self.dirty = False
         if state:
             self.load(state)
@@ -77,7 +85,8 @@ class ChatCore:
     # ------------------------------------------------------------------ persistence
     def save(self) -> dict:
         return {"members": [asdict(m) for m in self.members.values()], "bans": self.bans,
-                "channels": self.channels, "history": self.history, "seq": self.seq}
+                "channels": self.channels, "history": self.history, "seq": self.seq,
+                "voice_rooms": self.voice_rooms}
 
     def load(self, st: dict):
         for m in st.get("members", []):
@@ -92,6 +101,8 @@ class ChatCore:
         hist = st.get("history") or {}
         self.history = {c: list(hist.get(c, []))[-HISTORY:] for c in self.channels}
         self.seq = int(st.get("seq", 0))
+        rooms = [c for c in st.get("voice_rooms") or [] if isinstance(c, str) and _CHAN.fullmatch(c)]
+        self.voice_rooms = rooms[:MAX_CHANNELS] if "voice_rooms" in st else list(DEFAULT_VOICE)
 
     # ------------------------------------------------------------------ helpers
     def online_ids(self):
@@ -115,6 +126,18 @@ class ChatCore:
                for m in self.members.values() if m.id not in self.bans]
         return {"t": "members", "members": lst}
 
+    def voice_payload(self) -> dict:
+        rooms = {r: [] for r in self.voice_rooms}
+        for mid, r in self.voice.items():
+            if r in rooms:
+                rooms[r].append(mid)
+        return {"t": "voice", "rooms": rooms, "order": self.voice_rooms}
+
+    def _leave_voice(self, mid) -> List[Out]:
+        if self.voice.pop(mid, None) is None:
+            return []
+        return [Out("*", self.voice_payload())]
+
     def bans_payload(self) -> dict:
         return {"t": "bans", "bans": [{"id": k, "name": v.get("name", "?")} for k, v in self.bans.items()]}
 
@@ -137,9 +160,10 @@ class ChatCore:
         mid = self.conns.pop(conn, None)
         self.ips.pop(conn, None)
         self.rate.pop(conn, None)
+        self.arate.pop(conn, None)
         self.closing.discard(conn)
         if mid and mid not in self.online_ids():
-            return [Out("*", self.members_payload())]
+            return [Out("*", self.members_payload())] + self._leave_voice(mid)
         return []
 
     def handle(self, conn, data) -> List[Out]:
@@ -150,8 +174,20 @@ class ChatCore:
             return self._hello(conn, data)
         if self.conns.get(conn) is None:
             return self._err(conn, "not_signed_in")
+        if t == "a":
+            return self._audio(conn, data)
         if t == "msg":
             return self._msg(conn, data)
+        if t == "vjoin":
+            room, mid = data.get("room"), self.conns[conn]
+            if room not in self.voice_rooms:
+                return self._err(conn, "no_channel")
+            if self.voice.get(mid) == room:
+                return []
+            self.voice[mid] = room
+            return [Out("*", self.voice_payload())]
+        if t == "vleave":
+            return self._leave_voice(self.conns[conn])
         if t == "mod":
             return self._mod(conn, data)
         if t in ("chan_add", "chan_del"):
@@ -190,6 +226,7 @@ class ChatCore:
         welcome = {"t": "welcome", "you": mid, "name": name, "role": m.role, "channels": self.channels,
                    "history": self.history}
         out.append(Out(conn, welcome))
+        out.append(Out(conn, self.voice_payload()))
         out.append(Out("*", self.members_payload()))
         if leader:
             out.append(Out(conn, self.bans_payload()))
@@ -223,6 +260,26 @@ class ChatCore:
         del hist[:-HISTORY]
         self.dirty = True
         return [Out("*", {"t": "msg", "msg": msg})]
+
+    def _audio(self, conn, d) -> List[Out]:
+        """Relay one voice frame to everyone else in the sender's room. Muted / timed-out people are silent."""
+        mid = self.conns[conn]
+        room = self.voice.get(mid)
+        data = d.get("d")
+        if not room or not isinstance(data, str) or not data or len(data) > MAX_AUDIO:
+            return []
+        if self.muted(self.members[mid]):
+            return []
+        now = self.now()
+        win = self.arate.setdefault(conn, [now, 0])
+        if now - win[0] >= 1.0:
+            win[0], win[1] = now, 0
+        win[1] += 1
+        if win[1] > AUDIO_PER_SEC:
+            return []
+        payload = {"t": "a", "f": mid, "d": data}
+        return [Out(c, payload) for other, r in self.voice.items() if r == room and other != mid
+                for c in self.conns_of(other)]
 
     def _mod(self, conn, d) -> List[Out]:
         if not self.is_leader(conn):
@@ -259,12 +316,18 @@ class ChatCore:
                 return self._err(conn, "bad_minutes")
             m.muted_until = self.now() + minutes * 60
             notice = {"code": "timeout", "minutes": minutes, "until": m.muted_until}
+        elif action == "vkick":
+            if target not in self.voice:
+                return self._err(conn, "not_in_voice")
+            notice = {"code": "vkicked"}
+            out += self._leave_voice(target)
         elif action in ("kick", "ban"):
             if action == "ban":
                 self.bans[target] = {"name": m.name, "ip": m.ip}
             for c in self.conns_of(target):
                 out.append(Out(c, {"t": "bye", "code": "banned" if action == "ban" else "kicked"}, close=True))
                 self._closing(c)
+            out += self._leave_voice(target)
         if notice:
             for c in self.conns_of(target):
                 out.append(Out(c, dict({"t": "notice"}, **notice)))
@@ -280,6 +343,20 @@ class ChatCore:
         name = str(d.get("name") or "").strip().lower().replace(" ", "-")
         if not _CHAN.fullmatch(name):
             return self._err(conn, "bad_channel")
+        if d.get("voice"):
+            if t == "chan_add":
+                if name in self.voice_rooms:
+                    return []
+                if len(self.voice_rooms) >= MAX_CHANNELS:
+                    return self._err(conn, "too_many_channels")
+                self.voice_rooms.append(name)
+            else:
+                if name not in self.voice_rooms:
+                    return []
+                self.voice_rooms.remove(name)
+                self.voice = {k: r for k, r in self.voice.items() if r != name}
+            self.dirty = True
+            return [Out("*", self.voice_payload())]
         if t == "chan_add":
             if name in self.channels:
                 return []
