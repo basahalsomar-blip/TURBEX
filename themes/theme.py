@@ -90,6 +90,9 @@ QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}
 #ToolTitle {{ font-size: 11pt; font-weight: 800; }}
 QPushButton#IconBtn {{ padding: 0; font-size: 13pt; border-radius: 19px; }}
 #LockOverlay {{ background: {p.bg}; }}
+QPushButton#Star {{ background: transparent; border: none; font-size: 17pt; color: rgba(255,255,255,0.55); padding: 0; }}
+QPushButton#Star[on="true"] {{ color: #fbbf24; }}
+QPushButton#Star:hover {{ color: #fde68a; }}
 #AchBadge[done="true"] {{ background: {acc_soft}; border: 1px solid {soft(p.accent, 0.55)}; border-radius: 12px; }}
 #AchBadge[done="false"] {{ background: {p.surface2}; border: 1px solid {p.border}; border-radius: 12px; }}
 #AchBadge[done="false"] #BadgeTitle {{ color: {p.muted}; }}

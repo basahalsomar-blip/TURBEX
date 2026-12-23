@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QPushBu
                                QVBoxLayout, QWidget)
 
 from app.i18n import language, relative_time, tr
+from gamestats import fun
 from gamestats.stats import fmt_duration
 from integrations import catalog
 from ui.widgets.common import HeroBanner, platform_badge
@@ -89,6 +90,24 @@ class DetailsPage(QScrollArea):
         self.sub.setObjectName("HeroSub")
         self.sub.setAlignment(side)
         info.addWidget(self.sub)
+        stars = QHBoxLayout()
+        stars.setSpacing(2)
+        self.stars = []
+        for i in range(1, 6):
+            s = QPushButton("☆")
+            s.setObjectName("Star")
+            s.setFixedSize(30, 30)
+            s.setCursor(Qt.CursorShape.PointingHandCursor)
+            s.setToolTip(tr("rate_n", n=i))
+            s.clicked.connect(lambda _=False, n=i: self._rate(n))
+            stars.addWidget(s)
+            self.stars.append(s)
+        self.rate_label = QLabel()
+        self.rate_label.setObjectName("HeroSub")
+        stars.addSpacing(8)
+        stars.addWidget(self.rate_label)
+        stars.addStretch(1)
+        info.addLayout(stars)
         info.addSpacing(12)
         btns = QHBoxLayout()
         btns.setSpacing(10)
@@ -113,7 +132,11 @@ class DetailsPage(QScrollArea):
         self.perf.setObjectName("Glass")
         self.perf.setCursor(Qt.CursorShape.PointingHandCursor)
         self.perf.clicked.connect(self._perf_menu)
-        for w in (self.play, self.manage, self.perf, self.store, self.uninstall, self.fav):
+        self.notes_btn = QPushButton("📝  " + tr("notes"))
+        self.notes_btn.setObjectName("Glass")
+        self.notes_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.notes_btn.clicked.connect(self._edit_notes)
+        for w in (self.play, self.manage, self.perf, self.store, self.uninstall, self.notes_btn, self.fav):
             btns.addWidget(w)
         btns.addStretch(1)
         info.addLayout(btns)
@@ -195,6 +218,7 @@ class DetailsPage(QScrollArea):
             sub += "   •   " + ", ".join(g.categories)
         self.sub.setText(sub)
         self.fav.setText("★" if g.favorite else "☆")
+        self._show_rating()
         self.store.setVisible(self.ctl.has_store(g))
         self.uninstall.setVisible(g.installed and self.ctl.uninstall_supported(g))
         self._update_play()
@@ -235,7 +259,18 @@ class DetailsPage(QScrollArea):
         h = QLabel(tr("recent_sessions"))
         h.setObjectName("H2")
         self.sess.addWidget(h)
-        sessions = self.ctl.db.sessions(game_id=game_id)[:8]
+        all_sessions = self.ctl.db.sessions(game_id=game_id)
+        sessions = all_sessions[:8]
+        if any(s.get("duration_s") for s in all_sessions):
+            from ui.pages.stats import BarChart
+            chart = BarChart(self.palette_fn)
+            chart.setMinimumHeight(130)
+            chart.setMaximumHeight(150)
+            chart.set_data([(d.strftime("%d"), v) for d, v in fun.game_days(all_sessions, 14)])
+            cap = QLabel(tr("last_14_days"))
+            cap.setObjectName("Small")
+            self.sess.addWidget(cap)
+            self.sess.addWidget(chart)
         if not sessions:
             e = QLabel(tr("no_sessions"))
             e.setObjectName("Muted")
@@ -252,9 +287,34 @@ class DetailsPage(QScrollArea):
             w.setLayout(row)
             self.sess.addWidget(w)
         self.sess.addStretch(1)
-        self.notes.setText(g.notes)
+        self.notes.setText("📝  " + g.notes if g.notes else "")
         self.notes.setVisible(bool(g.notes))
         self.verticalScrollBar().setValue(0)
+
+    def _show_rating(self):
+        n = fun.ratings(getattr(self.ctl, "settings", None)).get(self.game_id, 0)
+        for i, s in enumerate(self.stars, 1):
+            s.setText("★" if i <= n else "☆")
+            s.setProperty("on", "true" if i <= n else "false")
+            s.style().unpolish(s)
+            s.style().polish(s)
+        self.rate_label.setText(tr("rate_" + str(n)) if n else tr("rate_none"))
+
+    def _rate(self, n):
+        """Click a star to rate; click the same star again to remove the rating."""
+        settings = getattr(self.ctl, "settings", None)
+        cur = fun.ratings(settings).get(self.game_id, 0)
+        fun.set_rating(settings, self.game_id, 0 if n == cur else n)
+        self._show_rating()
+
+    def _edit_notes(self):
+        from PySide6.QtWidgets import QInputDialog
+        g = self.ctl.game(self.game_id)
+        if g is None:
+            return
+        text, ok = QInputDialog.getMultiLineText(self, tr("notes"), tr("notes_q", game=g.title), g.notes or "")
+        if ok:
+            self.ctl.db.update_game(self.game_id, notes=text.strip()[:4000])
 
     def _update_play(self):
         g = self.ctl.game(self.game_id) if self.game_id else None

@@ -62,3 +62,30 @@ def test_badge_widget():
     w = badge_widget(fun.Badge("marathon", "⏱", False, "1.0 / 3.0 h"))
     assert w.property("done") == "false"
     w.deleteLater()
+
+
+class Settings(dict):
+    def set(self, k, v):
+        self[k] = v
+
+
+def test_ratings_saved_and_cleaned():
+    s = Settings()
+    assert fun.ratings(s) == {}
+    fun.set_rating(s, 7, 5)
+    fun.set_rating(s, 8, 2)
+    assert fun.ratings(s) == {7: 5, 8: 2}
+    fun.set_rating(s, 7, 0)
+    assert fun.ratings(s) == {8: 2}
+    s[fun.RATINGS_KEY] = '{"1": 9, "x": 3, "2": "4"}'
+    assert fun.ratings(s) == {2: 4}
+    s[fun.RATINGS_KEY] = "not json"
+    assert fun.ratings(s) == {}
+    assert fun.ratings(None) == {}
+
+
+def test_game_days():
+    d = fun.game_days([sess(TODAY, dur=600), sess(TODAY, dur=60), sess(TODAY - dt.timedelta(days=20))], 14, TODAY)
+    assert len(d) == 14 and d[-1] == (TODAY, 660) and sum(v for _, v in d) == 660
+    for k in ("sort_rating", "rate_none", "rate_5", "notes_q", "last_14_days"):
+        assert k in S

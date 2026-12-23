@@ -94,3 +94,51 @@ def pick_random(games: list, rng: Optional[random.Random] = None, exclude: Optio
     newest = max((g.last_played or 0) for g in pool) or 1
     weights = [1.0 + 2.0 * (1 - (g.last_played or 0) / newest) for g in pool]
     return rng.choices(pool, weights=weights, k=1)[0]
+
+
+# ---------------------------------------------------------------------------------------- your ratings
+RATINGS_KEY = "game_ratings"
+
+
+def ratings(settings) -> dict:
+    """{game id: 1..5} kept in the app settings."""
+    import json
+    raw = settings.get(RATINGS_KEY) if settings is not None else None
+    try:
+        data = json.loads(raw) if isinstance(raw, str) else (raw or {})
+    except ValueError:
+        return {}
+    out = {}
+    for k, v in (data.items() if isinstance(data, dict) else []):
+        try:
+            gid, n = int(k), int(v)
+        except (TypeError, ValueError):
+            continue
+        if 1 <= n <= 5:
+            out[gid] = n
+    return out
+
+
+def set_rating(settings, game_id: int, stars: int) -> dict:
+    """Save 1..5 stars for a game (0 removes the rating). Returns all ratings."""
+    import json
+    r = ratings(settings)
+    if 1 <= int(stars) <= 5:
+        r[int(game_id)] = int(stars)
+    else:
+        r.pop(int(game_id), None)
+    if settings is not None:
+        settings.set(RATINGS_KEY, json.dumps({str(k): v for k, v in r.items()}))
+    return r
+
+
+def game_days(sessions: list, days: int = 14, today: Optional[dt.date] = None) -> list:
+    """[(date, seconds)] of one game's play for the last `days` days, oldest first."""
+    today = today or dt.date.today()
+    start = today - dt.timedelta(days=days - 1)
+    buckets = {start + dt.timedelta(days=i): 0 for i in range(days)}
+    for s in sessions:
+        d = _day(s["started_at"])
+        if d in buckets:
+            buckets[d] += s.get("duration_s") or 0
+    return sorted(buckets.items())

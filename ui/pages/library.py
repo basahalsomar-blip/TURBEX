@@ -37,7 +37,7 @@ class LibraryPage(QWidget):
         self.category = QComboBox()
         self.sort = QComboBox()
         for label, val in ((tr("sort_name"), "name"), (tr("sort_last"), "last"), (tr("sort_playtime"), "playtime"),
-                           (tr("sort_added"), "added")):
+                           (tr("sort_added"), "added"), (tr("sort_rating"), "rating")):
             self.sort.addItem(label, val)
         self.size = QSlider(Qt.Orientation.Horizontal)
         self.size.setRange(120, 260)
@@ -160,6 +160,10 @@ class LibraryPage(QWidget):
             games.sort(key=lambda g: (g.tracked_seconds, g.platform_playtime_min or 0), reverse=True)
         elif sort == "added":
             games.sort(key=lambda g: g.added_at, reverse=True)
+        elif sort == "rating":
+            from gamestats import fun
+            r = fun.ratings(self.ctl.settings)
+            games.sort(key=lambda g: (r.get(g.id, 0), g.tracked_seconds), reverse=True)
         self.grid.set_games(games)
         self.count.setText(tr("n_games", n=len(games)))
         self.stack.setCurrentIndex(0 if games else 1)
