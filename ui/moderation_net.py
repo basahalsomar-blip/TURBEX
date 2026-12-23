@@ -48,6 +48,7 @@ class ModerationManager(QObject):
     lock = Signal(str, float)                # "ok" | "banned" | "timeout", until
     failed = Signal(str)                     # i18n key
     done = Signal(str)                       # i18n key of a finished action
+    news = Signal(int, str)                  # owner announcement not dismissed yet (id, text)
 
     def __init__(self, ctl, my_id: str, parent=None):
         super().__init__(parent)
@@ -120,6 +121,9 @@ class ModerationManager(QObject):
         self._check_lock()
         if self.role != old:
             self.changed.emit()
+        n = st.get("news") or {}
+        if n.get("id") and n.get("text") and n["id"] > int(self._get("news_seen") or 0):
+            self.news.emit(n["id"], n["text"])
         if self.can_see():
             self.refresh()
 
@@ -144,12 +148,37 @@ class ModerationManager(QObject):
             self.failed.emit(str(res["error"]))
 
     # ------------------------------------------------------------------ actions
-    def act(self, action: str, target: str, minutes: Optional[int] = None, name: str = ""):
+    @property
+    def reason(self) -> str:
+        return (self.status or {}).get("reason", "")
+
+    def dismiss_news(self, news_id: int):
+        if self.settings is not None:
+            self.settings.set("news_seen", int(news_id))
+
+    def announce(self, text: str):
+        """Owner: show a message at the top of everyone's TURBEX (empty = remove it)."""
+        if self.role != mod.OWNER:
+            self.failed.emit("pp_err_not_allowed")
+            return
+        args = {"p_id": self.my_id, "p_key": self.key, "p_text": text}
+
+        def ok(res):
+            if isinstance(res, dict) and res.get("ok"):
+                self.done.emit("pp_done_announce" if text.strip() else "pp_done_unannounce")
+            else:
+                self.failed.emit("pp_err_net")
+
+        self._run(lambda: rpc("announce", args), ok, lambda _m: self.failed.emit("pp_err_net"))
+
+    def act(self, action: str, target: str, minutes: Optional[int] = None, name: str = "", reason: str = ""):
         if not mod.allowed(self.role, action):
             self.failed.emit("pp_err_not_allowed")
             return
         args = {"p_id": self.my_id, "p_key": self.key, "p_action": action, "p_target": target,
                 "p_minutes": minutes}
+        if reason.strip():
+            args["p_reason"] = reason.strip()[:200]
 
         def ok(res):
             if isinstance(res, dict) and res.get("ok"):

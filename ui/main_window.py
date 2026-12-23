@@ -218,6 +218,28 @@ class MainWindow(QMainWindow):
                   self.gamers, self.build, self.update_page, self.settings_page, self.performance, self.details,
                   self.people):
             self.stack.addWidget(p)
+        # owner announcement bar (hidden until there is one)
+        self.news_bar = QFrame()
+        self.news_bar.setObjectName("NewsBar")
+        nb = QHBoxLayout(self.news_bar)
+        nb.setContentsMargins(16, 10, 10, 10)
+        self.news_text = QLabel()
+        self.news_text.setObjectName("NewsText")
+        self.news_text.setWordWrap(True)
+        self.news_text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        nb.addWidget(self.news_text, 1)
+        close_news = QPushButton("✕")
+        close_news.setObjectName("IconBtn")
+        close_news.setFixedSize(30, 30)
+        close_news.setCursor(Qt.CursorShape.PointingHandCursor)
+        close_news.clicked.connect(self._dismiss_news)
+        nb.addWidget(close_news)
+        self.news_bar.hide()
+        self.news_id = 0
+        news_wrap = QHBoxLayout()
+        news_wrap.setContentsMargins(32, 0, 32, 0)
+        news_wrap.addWidget(self.news_bar)
+        cv.addLayout(news_wrap)
         cv.addWidget(self.stack, 1)
         h.addWidget(content, 1)
 
@@ -237,11 +259,12 @@ class MainWindow(QMainWindow):
         self.palette_popup.play_game.connect(lambda gid: ctl.play(gid, self))
         self.toasts = ToastHost(root)
         self.lock = LockOverlay(root)
-        self.mod.lock.connect(self.lock.set_state)
+        self.mod.lock.connect(self._on_lock)
+        self.mod.news.connect(self._show_news)
         self.mod.changed.connect(self._people_visible)
         self._people_visible()
         if self.mod.state[0] != "ok":
-            QTimer.singleShot(0, lambda: self.lock.set_state(*self.mod.state))
+            QTimer.singleShot(0, lambda: self._on_lock(*self.mod.state))
         QShortcut(QKeySequence("Ctrl+Shift+O"), self, lambda: self.go("people"))
 
         ctl.toast.connect(self.toast)
@@ -542,6 +565,19 @@ class MainWindow(QMainWindow):
             self.tray.hide()
         e.accept()
         QApplication.instance().quit()
+
+    def _on_lock(self, state, until):
+        self.lock.set_reason(self.mod.reason if state != "ok" else "")
+        self.lock.set_state(state, until)
+
+    def _show_news(self, news_id, text):
+        self.news_id = news_id
+        self.news_text.setText("📢  " + text)
+        self.news_bar.show()
+
+    def _dismiss_news(self):
+        self.mod.dismiss_news(self.news_id)
+        self.news_bar.hide()
 
     def _people_visible(self):
         """Only the owner and honor holders see the People page in the sidebar."""

@@ -90,6 +90,10 @@ QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}
 #ToolTitle {{ font-size: 11pt; font-weight: 800; }}
 QPushButton#IconBtn {{ padding: 0; font-size: 13pt; border-radius: 19px; }}
 #LockOverlay {{ background: {p.bg}; }}
+#LockReason {{ color: {p.text}; font-size: 12pt; font-weight: 700; padding: 10px; }}
+#NewsBar {{ background: {acc_grad}; border-radius: 12px; }}
+#NewsText {{ color: {on_acc}; font-size: 10.5pt; font-weight: 700; }}
+#NewsBar QPushButton#IconBtn {{ background: transparent; color: {on_acc}; border: none; }}
 /* ---------- chat (Discord style) */
 #ChatSide {{ background: {_mix(p.sidebar, p.bg, 0.4)}; border: 1px solid {p.border}; }}
 #ChatMain {{ background: {p.surface}; border-top: 1px solid {p.border}; border-bottom: 1px solid {p.border}; }}

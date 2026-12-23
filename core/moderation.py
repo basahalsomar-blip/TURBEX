@@ -29,7 +29,14 @@ def parse_checkin(res) -> Optional[dict]:
         return None
     if state not in STATES:
         return None
-    return {"state": state, "until": until, "role": role if role in (OWNER, HONOR, MEMBER) else MEMBER}
+    news = res.get("news") if isinstance(res.get("news"), dict) else {}
+    try:
+        news_id = int(news.get("id", 0))
+    except (TypeError, ValueError):
+        news_id = 0
+    return {"state": state, "until": until, "role": role if role in (OWNER, HONOR, MEMBER) else MEMBER,
+            "reason": str(res.get("reason") or "")[:200],
+            "news": {"id": news_id, "text": str(news.get("text") or "")[:300]}}
 
 
 def lock_state(status: Optional[dict], now: Optional[float] = None) -> Tuple[str, float]:
@@ -61,7 +68,8 @@ def clean_rows(people) -> list:
         rows.append({"id": p["id"], "name": str(p.get("name") or "")[:40] or "TURBEX-" + p["id"][:6],
                      "version": str(p.get("version") or "")[:20],
                      "role": p.get("role") if p.get("role") in (OWNER, HONOR) else MEMBER,
-                     "state": p.get("state") if p.get("state") in STATES else "ok", "until": until, "seen": seen})
+                     "state": p.get("state") if p.get("state") in STATES else "ok", "until": until, "seen": seen,
+                     "reason": str(p.get("reason") or "")[:200]})
     order = {"banned": 0, "timeout": 1, "ok": 2}
     rows.sort(key=lambda r: (r["role"] != OWNER, order[r["state"]], r["role"] != HONOR, -r["seen"]))
     return rows
@@ -78,3 +86,31 @@ def ago(seen: float, now: Optional[float] = None) -> Tuple[str, int]:
     if s < 86400:
         return "hour", s // 3600
     return "day", s // 86400
+
+
+ONLINE_SECONDS = 11 * 60              # TURBEX checks in every 5 minutes
+FILTERS = ("all", "online", "blocked", "old")
+
+
+def is_online(row: dict, now: Optional[float] = None) -> bool:
+    now = time.time() if now is None else now
+    return now - row["seen"] <= ONLINE_SECONDS
+
+
+def version_tuple(v: str) -> tuple:
+    try:
+        return tuple(int(x) for x in str(v).split("."))
+    except ValueError:
+        return ()
+
+
+def filter_rows(rows: list, kind: str, latest: str, now: Optional[float] = None) -> list:
+    """all | online (seen in the last few minutes) | blocked (banned or timed out) | old (older version)."""
+    if kind == "online":
+        return [r for r in rows if is_online(r, now)]
+    if kind == "blocked":
+        return [r for r in rows if r["state"] != "ok"]
+    if kind == "old":
+        top = version_tuple(latest)
+        return [r for r in rows if version_tuple(r["version"]) < top]
+    return list(rows)

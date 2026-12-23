@@ -88,3 +88,47 @@ def test_moderation_texts_exist():
     for key in ("nav_people", "pp_lock_banned", "pp_lock_timeout_d", "pp_count", "pp_hint", "pp_seen_day") + \
             tuple("pp_done_" + a for a in mod.OWNER_ACTIONS):
         assert key in S, key
+
+
+def test_reasons_news_and_filters():
+    st = mod.parse_checkin({"state": "timeout", "until": NOW + 60, "role": "member", "reason": "spam" * 100,
+                            "news": {"id": "7", "text": "Hi"}})
+    assert len(st["reason"]) == 200 and st["news"] == {"id": 7, "text": "Hi"}
+    assert mod.parse_checkin({"state": "ok", "until": 0, "news": "junk"})["news"] == {"id": 0, "text": ""}
+    rows = mod.clean_rows([
+        {"id": "aaaaaaaa1", "name": "A", "version": "1.14.0", "seen": NOW - 60, "state": "ok", "until": 0},
+        {"id": "bbbbbbbb1", "name": "B", "version": "1.15.0", "seen": NOW - 9000, "state": "banned", "until": -1,
+         "reason": "cheating"},
+        {"id": "cccccccc1", "name": "C", "version": "", "seen": NOW - 30, "state": "ok", "until": 0}])
+    ids = lambda k: sorted(r["id"] for r in mod.filter_rows(rows, k, "1.15.0", NOW))
+    assert ids("all") == ["aaaaaaaa1", "bbbbbbbb1", "cccccccc1"]
+    assert ids("online") == ["aaaaaaaa1", "cccccccc1"]
+    assert ids("blocked") == ["bbbbbbbb1"]
+    assert ids("old") == ["aaaaaaaa1", "cccccccc1"]
+    assert [r for r in rows if r["id"] == "bbbbbbbb1"][0]["reason"] == "cheating"
+
+
+def test_manager_news_and_reason():
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from ui.moderation_net import ModerationManager
+
+    class Settings(dict):
+        def set(self, k, v):
+            self[k] = v
+
+    class Ctl:
+        settings = Settings()
+    mgr = ModerationManager(Ctl(), "me00000002")
+    seen = []
+    mgr.news.connect(lambda i, t: seen.append((i, t)))
+    mgr._on_checkin({"state": "banned", "until": -1, "role": "member", "reason": "spam", "news": {"id": 3, "text": "Hey"}})
+    assert seen == [(3, "Hey")] and mgr.reason == "spam" and mgr.state[0] == "banned"
+    mgr.dismiss_news(3)
+    mgr._on_checkin({"state": "ok", "until": 0, "role": "member", "news": {"id": 3, "text": "Hey"}})
+    assert seen == [(3, "Hey")]                                         # dismissed: not shown again
+    errors = []
+    mgr.failed.connect(errors.append)
+    mgr.announce("hi")                                                   # members can't announce
+    assert errors == ["pp_err_not_allowed"]
+    mgr.deleteLater()

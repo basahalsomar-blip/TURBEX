@@ -10,8 +10,8 @@ import time
 
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QGuiApplication
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu,
-                               QMessageBox, QPushButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget,
+                               QListWidgetItem, QMenu, QMessageBox, QPushButton, QVBoxLayout, QWidget)
 
 from app.i18n import tr
 from app.version import __version__
@@ -67,9 +67,18 @@ class PeoplePage(QWidget):
         self.search.setPlaceholderText(tr("pp_search"))
         self.search.textChanged.connect(self.render)
         bar.addWidget(self.search, 1)
+        self.filter = QComboBox()
+        for k in mod.FILTERS:
+            self.filter.addItem(tr("pp_f_" + k), k)
+        self.filter.currentIndexChanged.connect(self.render)
+        bar.addWidget(self.filter)
         ref = QPushButton("⟳  " + tr("pp_refresh"))
         ref.clicked.connect(self.mgr.refresh)
         bar.addWidget(ref)
+        self.announce_btn = QPushButton("📢  " + tr("pp_announce"))
+        self.announce_btn.setObjectName("Primary")
+        self.announce_btn.clicked.connect(self._announce)
+        bar.addWidget(self.announce_btn)
         v.addLayout(bar)
 
         self.list = QListWidget()
@@ -109,12 +118,15 @@ class PeoplePage(QWidget):
         self.sub.setText(tr("pp_sub_owner") if role == mod.OWNER else tr("pp_sub_honor") if role == mod.HONOR
                          else tr("pp_sub_none"))
         self.hint.setText(tr("pp_hint"))
+        self.announce_btn.setVisible(role == mod.OWNER)
         self.list.clear()
         if role not in (mod.OWNER, mod.HONOR):
             self.count.setText("")
             return
         rows = self.mgr.rows
-        self.count.setText(tr("pp_count", n=len(rows)))
+        online = sum(1 for r in rows if mod.is_online(r))
+        self.count.setText(tr("pp_count", n=len(rows)) + "   ·   🟢 " + tr("pp_online", n=online))
+        rows = mod.filter_rows(rows, self.filter.currentData() or "all", __version__)
         q = self.search.text().strip().lower()
         rows = [r for r in rows if not q or q in r["name"].lower() or q in r["id"]]
         if not rows:
@@ -135,7 +147,10 @@ class PeoplePage(QWidget):
                     f"v{r['version'] or '?'}{old}   ·   {seen_text(r['seen'])}")
             it = QListWidgetItem(avatar_icon(r["name"], r["id"], 30), text)
             it.setData(Qt.ItemDataRole.UserRole, r)
-            it.setToolTip(f"ID: {r['id']}")
+            tip = f"ID: {r['id']}"
+            if r.get("reason"):
+                tip += "\n" + tr("pp_reason_is", r=r["reason"])
+            it.setToolTip(tip)
             if r["state"] in STATE_COLOR:
                 it.setForeground(QColor(STATE_COLOR[r["state"]]))
             elif r["role"] == mod.OWNER:
@@ -151,7 +166,7 @@ class PeoplePage(QWidget):
             return
         owner = self.mgr.role == mod.OWNER
         tid, name = r["id"], r["name"]
-        act = lambda a, m=None: self.mgr.act(a, tid, m, name)
+        act = lambda a, m=None: self._act(a, tid, m, name)
         m = QMenu(self)
         target_staff = r["role"] in (mod.OWNER, mod.HONOR)
         if tid != self.mgr.my_id and r["role"] != mod.OWNER and (owner or not target_staff):
@@ -176,9 +191,23 @@ class PeoplePage(QWidget):
         m.addAction("⧉  " + tr("pp_copy_id")).triggered.connect(lambda: QGuiApplication.clipboard().setText(tid))
         m.exec(self.list.mapToGlobal(pos) if pos is not None else self.list.cursor().pos())
 
+    def _act(self, action, tid, minutes, name):
+        """Ban and timeout ask for an optional reason, shown on the person's lock screen."""
+        reason = ""
+        if action in ("ban", "timeout"):
+            reason, ok = QInputDialog.getText(self, tr("pp_reason_title"), tr("pp_reason_q", name=name))
+            if not ok:
+                return
+        self.mgr.act(action, tid, minutes, name, reason)
+
+    def _announce(self):
+        text, ok = QInputDialog.getMultiLineText(self, tr("pp_announce"), tr("pp_announce_q"))
+        if ok:
+            self.mgr.announce(text.strip()[:300])
+
     def _confirm_ban(self, tid, name):
         if QMessageBox.question(self, tr("pp_ban"), tr("pp_ban_q", name=name)) == QMessageBox.StandardButton.Yes:
-            self.mgr.act("ban", tid, None, name)
+            self._act("ban", tid, None, name)
 
 
 class LockOverlay(QFrame):
@@ -200,7 +229,12 @@ class LockOverlay(QFrame):
         self.text.setObjectName("Muted")
         self.text.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.text.setWordWrap(True)
-        for w in (self.icon, self.title, self.text):
+        self.why = QLabel()
+        self.why.setObjectName("LockReason")
+        self.why.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.why.setWordWrap(True)
+        self.why.hide()
+        for w in (self.icon, self.title, self.text, self.why):
             v.addWidget(w)
         v.addStretch(1)
         self.until = 0.0
@@ -208,6 +242,10 @@ class LockOverlay(QFrame):
         self.tick.setInterval(1000)
         self.tick.timeout.connect(self._tick)
         self.hide()
+
+    def set_reason(self, reason: str):
+        self.why.setText(tr("pp_reason_is", r=reason) if reason else "")
+        self.why.setVisible(bool(reason))
 
     def set_state(self, state: str, until: float):
         self.until = until
