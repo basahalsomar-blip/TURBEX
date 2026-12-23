@@ -129,3 +129,13 @@ def fetch_image(url: str) -> bytes:
     req = urllib.request.Request(url + ("&" if "?" in url else "?") + "h=270&w=480&resize=1", headers=UA)
     with urllib.request.urlopen(req, timeout=15) as r:
         return r.read(5 * 1024 * 1024)
+
+
+def countdown(when: dt.datetime, now: Optional[dt.datetime] = None) -> str:
+    """"2d 05:03:09" / "05:03:09" until `when` ("00:00:00" once passed)."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    secs = max(0, int((when - now).total_seconds()))
+    d, rest = divmod(secs, 86400)
+    h, rest = divmod(rest, 3600)
+    m, s = divmod(rest, 60)
+    return (f"{d}d " if d else "") + f"{h:02d}:{m:02d}:{s:02d}"

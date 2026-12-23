@@ -59,3 +59,19 @@ def sorted_items(items: list) -> list:
 
 def store_url(store: str, name: str) -> str:
     return STORES[store].format(q=quote(name))
+
+
+def _norm(s: str) -> str:
+    return "".join(ch for ch in (s or "").lower() if ch.isalnum())
+
+
+def free_matches(items: list, free_titles: list) -> set:
+    """Names on the wishlist (not yet got) that are free right now: same title, ignoring case,
+    spaces and punctuation, or one contains the other (e.g. "Hades" / "Hades II Deluxe")."""
+    free = [_norm(t) for t in free_titles if _norm(t)]
+    out = set()
+    for it in items:
+        n = _norm(it["name"])
+        if not it["done"] and len(n) >= 3 and any(n == f or n in f or f in n for f in free):
+            out.add(it["name"])
+    return out

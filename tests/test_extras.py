@@ -109,3 +109,56 @@ def test_challenges_and_timer_pages():
     t.reset()
     for k in ("nav_challenges", "nav_break", "bt_done", "bt_auto", "wc_sub"):
         assert k in S
+
+
+def test_free_matches_and_countdown():
+    import datetime as dt
+    from core import media
+    items = wishlist.add([], "Hades", now=1)
+    items = wishlist.add(items, "Fortune-Seller", now=2)
+    items = wishlist.add(items, "GTA", now=3)
+    items = wishlist.toggle_done(items, "GTA")
+    assert wishlist.free_matches(items, ["Fortune Seller", "Hades II Deluxe", "GTA V"]) == {"Hades", "Fortune-Seller"}
+    assert wishlist.free_matches(items, []) == set()
+    now = dt.datetime(2026, 12, 23, 12, 0, tzinfo=dt.timezone.utc)
+    assert media.countdown(now + dt.timedelta(hours=5, minutes=3, seconds=9), now) == "05:03:09"
+    assert media.countdown(now + dt.timedelta(days=2, seconds=61), now) == "2d 00:01:01"
+    assert media.countdown(now - dt.timedelta(hours=1), now) == "00:00:00"
+
+
+def test_effects_paint(tmp_path):
+    from PySide6.QtGui import QColor, QImage
+    from PySide6.QtWidgets import QApplication, QWidget
+    QApplication.instance() or QApplication([])
+    from ui.pages.extras import Confetti, Lightbox, RingClock
+    host = QWidget()
+    host.resize(400, 300)
+    c = Confetti(host)
+    c.burst(30)
+    assert len(c.parts) == 30 and c.isVisible() is False or c.parts
+    for _ in range(5):
+        c._step()
+    c.grab()
+    c.frames = 999
+    c._step()
+    assert c.parts == []
+    r = RingClock()
+    r.set("12:00", 0.5)
+    r.resize(240, 240)
+    r.grab()
+    paths = []
+    for i in range(3):
+        img = QImage(40, 30, QImage.Format.Format_RGB32)
+        img.fill(QColor("#7c5cff"))
+        p = str(tmp_path / f"s{i}.png")
+        img.save(p)
+        paths.append(p)
+    lb = Lightbox(host, paths, 0)
+    lb.move_by(1)
+    assert lb.i == 1
+    lb.move_by(-2)
+    assert lb.i == 2
+    assert "3 / 3" in lb.caption.text()
+    lb.close()
+    for k in ("lb_view", "lb_close", "fg_ends_in", "fg_starts_in", "wish_free_now"):
+        assert k in S

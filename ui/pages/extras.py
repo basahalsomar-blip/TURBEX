@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import os
 import random
 
 from PySide6.QtCore import QEasingCurve, QPointF, QRectF, QSize, Qt, QTimer, QUrl, QVariantAnimation, Signal
@@ -31,6 +32,186 @@ def winner_index(angle: float, count: int) -> int:
     span = 360.0 / count
     at = (-angle) % 360.0           # slice start angles are measured clockwise from the top
     return int(at // span) % count
+
+
+# ============================================================================== effects
+class Confetti(QWidget):
+    """Falling confetti over its parent for a couple of seconds. Clicks go through it."""
+    COLORS = WHEEL_COLORS
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.parts: list = []
+        self.frames = 0
+        self.timer = QTimer(self)
+        self.timer.setInterval(16)
+        self.timer.timeout.connect(self._step)
+        self.hide()
+
+    def burst(self, count: int = 140):
+        p = self.parentWidget()
+        self.setGeometry(0, 0, p.width(), p.height())
+        w = max(1, self.width())
+        self.parts = [[random.uniform(0, w), random.uniform(-self.height() * 0.6, -10),
+                       random.uniform(-1.5, 1.5), random.uniform(2.0, 5.0), random.uniform(0, 360),
+                       random.uniform(-8, 8), random.choice(self.COLORS), random.uniform(6, 11)]
+                      for _ in range(count)]
+        self.frames = 0
+        self.show()
+        self.raise_()
+        self.timer.start()
+
+    def _step(self):
+        self.frames += 1
+        for q in self.parts:
+            q[0] += q[2]
+            q[1] += q[3]
+            q[3] += 0.04
+            q[4] += q[5]
+        if self.frames > 200:
+            self.timer.stop()
+            self.parts = []
+            self.hide()
+        self.update()
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        fade = max(0.0, min(1.0, (200 - self.frames) / 50))
+        for x, y, _vx, _vy, rot, _vr, color, size in self.parts:
+            c = QColor(color)
+            c.setAlphaF(fade)
+            p.save()
+            p.translate(x, y)
+            p.rotate(rot)
+            p.fillRect(QRectF(-size / 2, -size / 4, size, size / 2), c)
+            p.restore()
+
+
+class RingClock(QWidget):
+    """Big time text inside a ring that empties as the time runs out."""
+
+    def __init__(self, palette_fn=None):
+        super().__init__()
+        self.palette_fn = palette_fn
+        self.text = "00:00"
+        self.frac = 1.0
+        self.setMinimumSize(230, 230)
+
+    def set(self, text: str, frac: float):
+        self.text = text
+        self.frac = max(0.0, min(1.0, frac))
+        self.update()
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pal = self.palette_fn() if self.palette_fn else None
+        side = min(self.width(), self.height()) - 20
+        r = QRectF((self.width() - side) / 2, (self.height() - side) / 2, side, side)
+        track = QColor(pal.surface2 if pal else "#262a35")
+        acc = QColor(pal.accent if pal else "#7c5cff")
+        p.setPen(QPen(track, 14, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawArc(r, 0, 360 * 16)
+        if self.frac > 0:
+            col = acc if self.frac > 0.15 else QColor("#e5484d")
+            p.setPen(QPen(col, 14, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            p.drawArc(r, 90 * 16, int(-360 * 16 * self.frac))
+        f = QFont(self.font())
+        f.setPointSizeF(34 if len(self.text) <= 5 else 28)
+        f.setBold(True)
+        p.setFont(f)
+        p.setPen(QColor(pal.text if pal else "#eef0f6"))
+        p.drawText(r, Qt.AlignmentFlag.AlignCenter, self.text)
+
+
+class Lightbox(QWidget):
+    """Full-window picture viewer: ← → to move, Esc to close."""
+
+    def __init__(self, parent, paths: list, index: int):
+        super().__init__(parent.window())
+        self.paths, self.i = paths, index
+        self.setObjectName("Lightbox")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(24, 16, 24, 16)
+        top = QHBoxLayout()
+        self.caption = QLabel()
+        self.caption.setObjectName("LightCaption")
+        top.addWidget(self.caption, 1)
+        for text, fn, tip in (("⤢", self._external, tr("ss_open")), ("✕", self.close, tr("lb_close"))):
+            b = QPushButton(text)
+            b.setObjectName("IconBtn")
+            b.setFixedSize(36, 36)
+            b.setToolTip(tip)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(fn)
+            top.addWidget(b)
+        v.addLayout(top)
+        row = QHBoxLayout()
+        self.prev_btn = QPushButton("‹")
+        self.next_btn = QPushButton("›")
+        self.pic = QLabel()
+        self.pic.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        from PySide6.QtWidgets import QSizePolicy
+        self.pic.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+        for b, step in ((self.prev_btn, -1), (self.next_btn, 1)):
+            b.setObjectName("LightArrow")
+            b.setFixedSize(54, 54)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _=False, s=step: self.move_by(s))
+        row.addWidget(self.prev_btn)
+        row.addWidget(self.pic, 1)
+        row.addWidget(self.next_btn)
+        v.addLayout(row, 1)
+        self.setGeometry(self.parentWidget().rect())
+        self._load()
+        self.show()
+        self.raise_()
+        self.setFocus()
+
+    def move_by(self, step: int):
+        if self.paths:
+            self.i = (self.i + step) % len(self.paths)
+            self._load()
+
+    def _load(self):
+        from PySide6.QtGui import QPixmap
+        path = self.paths[self.i]
+        self.full = QPixmap(path)
+        self.caption.setText(f"{self.i + 1} / {len(self.paths)}   ·   {os.path.basename(path)}")
+        self._fit()
+
+    def _fit(self):
+        if not self.full.isNull() and self.pic.width() > 10:
+            self.pic.setPixmap(self.full.scaled(self.pic.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                                                Qt.TransformationMode.SmoothTransformation))
+        elif self.full.isNull():
+            self.pic.setText("🖼")
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._fit()
+
+    def keyPressEvent(self, e):
+        k = e.key()
+        if k == Qt.Key.Key_Escape:
+            self.close()
+        elif k in (Qt.Key.Key_Right, Qt.Key.Key_Down, Qt.Key.Key_Space):
+            self.move_by(1)
+        elif k in (Qt.Key.Key_Left, Qt.Key.Key_Up):
+            self.move_by(-1)
+        else:
+            super().keyPressEvent(e)
+
+    def _external(self):
+        QDesktopServices.openUrl(QUrl.fromLocalFile(self.paths[self.i]))
+
+    def closeEvent(self, e):
+        self.deleteLater()
+        super().closeEvent(e)
 
 
 class Wheel(QWidget):
@@ -138,6 +319,7 @@ class WheelPage(QScrollArea):
         self.anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self.anim.valueChanged.connect(self._turn)
         self.anim.finished.connect(self._landed)
+        self.confetti = Confetti(self)
         self._show_buttons(False)
 
     def showEvent(self, e):
@@ -175,6 +357,7 @@ class WheelPage(QScrollArea):
         gid, title = self.wheel.items[i]
         self.picked = gid
         self.result.setText("🎉  " + tr("wheel_result", name=title))
+        self.confetti.burst()
         self._show_buttons(True)
 
     def _show_buttons(self, on):
@@ -234,7 +417,22 @@ class WishlistPage(QScrollArea):
         self.list_box.setSpacing(8)
         v.addLayout(self.list_box)
         v.addStretch(1)
+        self.free_now: set = set()
+        self.free_titles: list = []
+        self.free_checked = False
         self.items = wishlist.load(ctl.settings)
+        self._fill()
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if not self.free_checked:
+            self.free_checked = True
+            from app.i18n import language
+            from core import media
+            _bg(media.fetch_free_games, language(), done=self._free_loaded)
+
+    def _free_loaded(self, games):
+        self.free_titles = [g["title"] for g in games if g["state"] == "now"]
         self._fill()
 
     def _save(self):
@@ -262,6 +460,7 @@ class WishlistPage(QScrollArea):
             if it.widget():
                 it.widget().deleteLater()
         items = wishlist.sorted_items(self.items)
+        self.free_now = wishlist.free_matches(self.items, self.free_titles)
         got = sum(1 for i in items if i["done"])
         self.count.setText(tr("wish_count", n=len(items), got=got) if items else tr("wish_empty"))
         for it in items:
@@ -288,7 +487,15 @@ class WishlistPage(QScrollArea):
             n.setObjectName("Muted")
             n.setWordWrap(True)
             tv.addWidget(n)
-        h.addLayout(tv, 1)
+        if it["name"] in self.free_now:
+            fb = QPushButton("🎁  " + tr("wish_free_now"))
+            fb.setObjectName("FreeNowBtn")
+            fb.setCursor(Qt.CursorShape.PointingHandCursor)
+            fb.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://store.epicgames.com/free-games")))
+            h.addLayout(tv, 1)
+            h.addWidget(fb)
+        else:
+            h.addLayout(tv, 1)
         for store, label in (("steam", "Steam"), ("epic", "Epic"), ("xbox", "Xbox")):
             b = QPushButton(label)
             b.setToolTip(tr("wish_search", store=label))
@@ -332,6 +539,7 @@ class ChallengesPage(QScrollArea):
         v = QVBoxLayout(body)
         v.setContentsMargins(32, 8, 32, 24)
         v.setSpacing(12)
+        self.confetti = Confetti(self)
         v.addWidget(h_label("🎯  " + tr("wc_title"), "H1"))
         self.sub = QLabel()
         self.sub.setObjectName("Muted")
@@ -366,6 +574,11 @@ class ChallengesPage(QScrollArea):
         self.sub.setText(tr("wc_sub", done=done, n=len(items), d=left))
         self.total.setRange(0, len(items))
         self.total.setValue(done)
+        if done == len(items) and self.isVisible():
+            week = fun.week_start().isoformat()
+            if self.ctl.settings.get("challenges_party") != week:
+                self.ctl.settings.set("challenges_party", week)
+                self.confetti.burst(200)
         while self.grid.count():
             it = self.grid.takeAt(0)
             if it.widget():
@@ -416,7 +629,7 @@ class ChallengesPage(QScrollArea):
 class BreakTimerPage(QScrollArea):
     PRESETS = (30, 45, 60, 90, 120)
 
-    def __init__(self, ctl, parent=None):
+    def __init__(self, ctl, palette_fn=None, parent=None):
         super().__init__(parent)
         self.ctl = ctl
         self.setWidgetResizable(True)
@@ -436,10 +649,8 @@ class BreakTimerPage(QScrollArea):
         cv = QVBoxLayout(card)
         cv.setContentsMargins(24, 22, 24, 22)
         cv.setSpacing(12)
-        self.clock = QLabel("00:00")
-        self.clock.setObjectName("TimerClock")
-        self.clock.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        cv.addWidget(self.clock)
+        self.clock = RingClock(palette_fn)
+        cv.addWidget(self.clock, 0, Qt.AlignmentFlag.AlignHCenter)
         self.state = QLabel(tr("bt_idle"))
         self.state.setObjectName("Muted")
         self.state.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -483,6 +694,7 @@ class BreakTimerPage(QScrollArea):
         v.addStretch(1)
         self.left = self.minutes * 60
         self.running = False
+        self.confetti = Confetti(self)
         self.tick = QTimer(self)
         self.tick.setInterval(1000)
         self.tick.timeout.connect(self._tick)
@@ -510,7 +722,7 @@ class BreakTimerPage(QScrollArea):
     def _show(self):
         mm, ss = divmod(max(0, self.left), 60)
         hh, mm = divmod(mm, 60)
-        self.clock.setText(f"{hh}:{mm:02d}:{ss:02d}" if hh else f"{mm:02d}:{ss:02d}")
+        self.clock.set(f"{hh}:{mm:02d}:{ss:02d}" if hh else f"{mm:02d}:{ss:02d}", self.left / max(1, self.minutes * 60))
         self.start_btn.setText(("⏸  " + tr("bt_pause")) if self.running else ("▶  " + tr("bt_start")))
         if self.running:
             self.state.setText(tr("bt_running"))
@@ -545,6 +757,7 @@ class BreakTimerPage(QScrollArea):
 
     def _ring(self):
         self.state.setText("☕  " + tr("bt_done"))
+        self.confetti.burst(90)
         self.ctl.toast.emit("☕  " + tr("bt_done"), "info")
         try:
             from PySide6.QtWidgets import QApplication
@@ -630,7 +843,7 @@ class ScreenshotsPage(QWidget):
         self.grid.setGridSize(QSize(272, 186))
         self.grid.setSpacing(8)
         self.grid.setWordWrap(True)
-        self.grid.itemDoubleClicked.connect(self._open)
+        self.grid.itemDoubleClicked.connect(self._view)
         self.grid.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.grid.customContextMenuRequested.connect(self._menu)
         v.addWidget(self.grid, 1)
@@ -682,6 +895,10 @@ class ScreenshotsPage(QWidget):
             self.grid.addItem(it)
         self.status.setText(tr("ss_count", n=len(shots)) if shots else tr("ss_empty"))
 
+    def _view(self, it):
+        paths = [self.grid.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.grid.count())]
+        self.lightbox = Lightbox(self, paths, self.grid.row(it))
+
     def _open(self, it):
         QDesktopServices.openUrl(QUrl.fromLocalFile(it.data(Qt.ItemDataRole.UserRole)))
 
@@ -694,6 +911,7 @@ class ScreenshotsPage(QWidget):
             return
         path = it.data(Qt.ItemDataRole.UserRole)
         m = QMenu(self)
+        m.addAction("🔍  " + tr("lb_view"), lambda: self._view(it))
         m.addAction("🖼  " + tr("ss_open"), lambda: self._open(it))
         m.addAction("📁  " + tr("ss_folder"),
                     lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(path).parent))))
@@ -735,6 +953,11 @@ class FreeGamesPage(QScrollArea):
         v.addLayout(self.grid)
         v.addStretch(1)
         self.images: dict = {}
+        self.countdowns: list = []
+        self.cd_timer = QTimer(self)
+        self.cd_timer.setInterval(1000)
+        self.cd_timer.timeout.connect(self._tick)
+        self.cd_timer.start()
 
     def showEvent(self, e):
         super().showEvent(e)
@@ -751,6 +974,7 @@ class FreeGamesPage(QScrollArea):
 
     def show_games(self, games):
         from core import media
+        self.countdowns = []
         while self.grid.count():
             it = self.grid.takeAt(0)
             if it.widget():
@@ -795,15 +1019,33 @@ class FreeGamesPage(QScrollArea):
             when = ""
         w = QLabel(when)
         w.setObjectName("Muted")
+        cd = QLabel()
+        cd.setObjectName("FreeCountdown")
+        if g["state"] == "now" and g["end"]:
+            self.countdowns.append((cd, g["end"], "fg_ends_in"))
+        elif g["start"]:
+            self.countdowns.append((cd, g["start"], "fg_starts_in"))
+        else:
+            cd.hide()
         btn = QPushButton(("🎁  " + tr("fg_get")) if g["state"] == "now" else ("👀  " + tr("fg_view")))
         btn.setObjectName("Primary" if g["state"] == "now" else "")
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         btn.clicked.connect(lambda _=False, u=g["url"]: QDesktopServices.openUrl(QUrl(u)))
-        for x in (badge, t, w):
+        for x in (badge, t, w, cd):
             body.addWidget(x)
         body.addWidget(btn, 0, Qt.AlignmentFlag.AlignLeft)
         cv.addLayout(body)
         return card
+
+    def _tick(self):
+        import datetime as dt
+        from core import media
+        now = dt.datetime.now(dt.timezone.utc)
+        for lab, when, key in list(self.countdowns):
+            try:
+                lab.setText("⏳  " + tr(key, t=media.countdown(when, now)))
+            except RuntimeError:          # label deleted on refresh
+                pass
 
     def _set_pic(self, pic, pm):
         pic.setPixmap(pm.scaled(pic.width() if pic.width() > 50 else 480, 190,

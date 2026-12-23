@@ -90,6 +90,13 @@ QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}
 #ToolTitle {{ font-size: 11pt; font-weight: 800; }}
 QPushButton#IconBtn {{ padding: 0; font-size: 13pt; border-radius: 19px; }}
 #LockOverlay {{ background: {p.bg}; }}
+QScrollArea#SideScroll, #SideScrollBody {{ background: transparent; border: none; }}
+#Lightbox {{ background: rgba(0, 0, 0, 0.92); }}
+#LightCaption {{ color: white; font-weight: 700; background: transparent; }}
+QPushButton#LightArrow {{ background: rgba(255, 255, 255, 0.10); color: white; border: none; border-radius: 27px; font-size: 26pt; font-weight: 700; }}
+QPushButton#LightArrow:hover {{ background: {p.accent}; }}
+#FreeCountdown {{ color: {p.accent}; font-weight: 800; background: transparent; }}
+QPushButton#FreeNowBtn {{ background: #22c55e; color: white; border: none; border-radius: 10px; padding: 7px 12px; font-weight: 800; }}
 QPushButton#MiniCard {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 14px; min-height: 64px; text-align: left; }}
 QPushButton#MiniCard:hover {{ border: 1px solid {p.accent}; background: {acc_soft}; }}
 #MiniIcon {{ font-size: 20pt; background: transparent; }}
