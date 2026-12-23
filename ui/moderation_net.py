@@ -35,10 +35,10 @@ def rpc(fn: str, args: dict, timeout: float = 12.0):
 
 
 def device_key(settings) -> str:
-    key = settings.get("device_key") if settings else None
+    key = settings.get("device_key") if settings is not None else None
     if not key:
         key = secrets.token_hex(24)
-        if settings:
+        if settings is not None:
             settings.set("device_key", key)
     return key
 
@@ -70,7 +70,7 @@ class ModerationManager(QObject):
         self._check_lock()
 
     def _get(self, key):
-        return self.settings.get(key) if self.settings else None
+        return self.settings.get(key) if self.settings is not None else None
 
     @property
     def role(self) -> str:
@@ -115,7 +115,7 @@ class ModerationManager(QObject):
             return
         old = self.role
         self.status = st
-        if self.settings:
+        if self.settings is not None:
             self.settings.set("mod_status", json.dumps(st))
         self._check_lock()
         if self.role != old:
