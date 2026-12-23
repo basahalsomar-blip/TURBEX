@@ -49,6 +49,7 @@ class ModerationManager(QObject):
     failed = Signal(str)                     # i18n key
     done = Signal(str)                       # i18n key of a finished action
     news = Signal(int, str)                  # owner announcement not dismissed yet (id, text)
+    inbox = Signal(list)                     # private messages / warnings for this PC
 
     def __init__(self, ctl, my_id: str, parent=None):
         super().__init__(parent)
@@ -61,6 +62,7 @@ class ModerationManager(QObject):
         except ValueError:
             pass
         self.rows: list = []
+        self.min_version = ""
         self.state = ("ok", 0.0)
         self.timer = QTimer(self)
         self.timer.setInterval(CHECKIN_MS)
@@ -121,6 +123,8 @@ class ModerationManager(QObject):
         self._check_lock()
         if self.role != old:
             self.changed.emit()
+        if st.get("inbox"):
+            self.inbox.emit(st["inbox"])
         n = st.get("news") or {}
         if n.get("id") and n.get("text") and n["id"] > int(self._get("news_seen") or 0):
             self.news.emit(n["id"], n["text"])
@@ -128,7 +132,7 @@ class ModerationManager(QObject):
             self.refresh()
 
     def _check_lock(self):
-        st = mod.lock_state(self.status)
+        st = mod.lock_state(self.status, version=__version__)
         if st != self.state:
             self.state = st
             self.lock.emit(*st)
@@ -142,6 +146,8 @@ class ModerationManager(QObject):
 
     def _on_list(self, res):
         if isinstance(res, dict) and "people" in res:
+            mv = res.get("min_version")
+            self.min_version = mv if isinstance(mv, str) else ""
             self.rows = mod.clean_rows(res["people"])
             self.changed.emit()
         elif isinstance(res, dict) and res.get("error"):
@@ -155,6 +161,32 @@ class ModerationManager(QObject):
     def dismiss_news(self, news_id: int):
         if self.settings is not None:
             self.settings.set("news_seen", int(news_id))
+
+    def _simple(self, fn, args, done_key):
+        def ok(res):
+            if isinstance(res, dict) and res.get("ok"):
+                self.done.emit(done_key)
+                self.refresh()
+            else:
+                err = res.get("error") if isinstance(res, dict) else ""
+                self.failed.emit(err if str(err).startswith("pp_err_") else "pp_err_net")
+        self._run(lambda: rpc(fn, args), ok, lambda _m: self.failed.emit("pp_err_net"))
+
+    def send_message(self, target: str, text: str, kind: str = "msg"):
+        """Owner / honor: a private message or a warning that pops up on that person's TURBEX."""
+        if not self.can_see():
+            self.failed.emit("pp_err_not_allowed")
+            return
+        self._simple("send_msg", {"p_id": self.my_id, "p_key": self.key, "p_target": target,
+                                  "p_text": text[:500], "p_kind": kind}, "pp_done_" + kind)
+
+    def set_min_version(self, version: str):
+        """Owner: versions older than this must update first (empty = no minimum)."""
+        if self.role != mod.OWNER:
+            self.failed.emit("pp_err_not_allowed")
+            return
+        self._simple("set_min_version", {"p_id": self.my_id, "p_key": self.key, "p_version": version.strip()},
+                     "pp_done_min_version")
 
     def announce(self, text: str):
         """Owner: show a message at the top of everyone's TURBEX (empty = remove it)."""

@@ -261,6 +261,8 @@ class MainWindow(QMainWindow):
         self.lock = LockOverlay(root)
         self.mod.lock.connect(self._on_lock)
         self.mod.news.connect(self._show_news)
+        self.mod.inbox.connect(self._show_inbox)
+        self._inbox_boxes = []
         self.mod.changed.connect(self._people_visible)
         self._people_visible()
         if self.mod.state[0] != "ok":
@@ -574,6 +576,20 @@ class MainWindow(QMainWindow):
         self.news_id = news_id
         self.news_text.setText("📢  " + text)
         self.news_bar.show()
+
+    def _show_inbox(self, items):
+        """Private messages and warnings from the owner / honor holders."""
+        from PySide6.QtWidgets import QMessageBox
+        for m in items:
+            warn = m["kind"] == "warn"
+            badge = {"owner": "👑 ", "honor": "⭐ "}.get(m["from_role"], "")
+            box = QMessageBox(QMessageBox.Icon.Warning if warn else QMessageBox.Icon.Information,
+                              tr("pp_inbox_warn") if warn else tr("pp_inbox_msg"),
+                              f"{badge}{m['from']}:\n\n{m['text']}", QMessageBox.StandardButton.Ok, self)
+            box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+            box.finished.connect(lambda _r, b=box: self._inbox_boxes.remove(b) if b in self._inbox_boxes else None)
+            self._inbox_boxes.append(box)
+            box.show()
 
     def _dismiss_news(self):
         self.mod.dismiss_news(self.news_id)

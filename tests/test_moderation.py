@@ -132,3 +132,35 @@ def test_manager_news_and_reason():
     mgr.announce("hi")                                                   # members can't announce
     assert errors == ["pp_err_not_allowed"]
     mgr.deleteLater()
+
+
+def test_required_version_inbox_and_stats():
+    st = mod.parse_checkin({"state": "ok", "until": 0, "role": "member", "min_version": "1.16.0",
+                            "inbox": [{"id": 1, "kind": "warn", "text": "Stop", "from": "Boss", "from_role": "owner"},
+                                      {"id": 2, "kind": "evil", "text": "hi", "from_role": "x"}, {"text": " "}, "junk"]})
+    assert mod.lock_state(st, NOW, version="1.15.0") == ("update", 0)
+    assert mod.lock_state(st, NOW, version="1.16.0") == ("ok", 0)
+    assert mod.lock_state(dict(st, role="owner"), NOW, version="1.0.0") == ("ok", 0)   # owner never locked
+    banned = dict(st, state="banned")
+    assert mod.lock_state(banned, NOW, version="1.0.0")[0] == "banned"               # ban wins over update
+    assert mod.parse_checkin({"state": "ok", "until": 0, "min_version": "1.2; drop"})["min_version"] == ""
+    assert [(m["kind"], m["from_role"]) for m in st["inbox"]] == [("warn", "owner"), ("msg", "member")]
+    rows = mod.clean_rows([
+        {"id": "aaaaaaaa1", "version": "1.16.0", "seen": NOW, "first": NOW - 3600, "state": "ok", "until": 0},
+        {"id": "bbbbbbbb1", "version": "1.16.0", "seen": NOW, "first": NOW - 5 * 86400, "state": "ok", "until": 0},
+        {"id": "cccccccc1", "version": "1.14.0", "seen": NOW, "state": "ok", "until": 0}])
+    s = mod.stats(rows, NOW)
+    assert s["new_today"] == 2 and s["versions"][0] == ("1.16.0", 2)
+
+
+def test_update_lock_screen():
+    from PySide6.QtWidgets import QApplication, QWidget
+    QApplication.instance() or QApplication([])
+    from ui.pages.people import LockOverlay
+    host = QWidget()
+    lock = LockOverlay(host)
+    lock.set_state("update", 0)
+    assert lock.isVisibleTo(host) and lock.get_update.isVisibleTo(host)
+    lock.set_state("banned", mod.FOREVER)
+    assert not lock.get_update.isVisibleTo(host)
+    host.deleteLater()

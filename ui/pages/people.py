@@ -19,6 +19,7 @@ from core import moderation as mod
 from ui.pages.chat import avatar_icon
 
 STATE_COLOR = {"banned": "#ed4245", "timeout": "#faa61a"}
+SETUP_URL = "https://github.com/basahalsomar-blip/TURBEX/releases/latest/download/Setup.exe"
 
 
 def until_text(until: float) -> str:
@@ -79,7 +80,14 @@ class PeoplePage(QWidget):
         self.announce_btn.setObjectName("Primary")
         self.announce_btn.clicked.connect(self._announce)
         bar.addWidget(self.announce_btn)
+        self.minver_btn = QPushButton("⬆  " + tr("pp_min_version"))
+        self.minver_btn.clicked.connect(self._min_version)
+        bar.addWidget(self.minver_btn)
         v.addLayout(bar)
+        self.stats = QLabel()
+        self.stats.setObjectName("Muted")
+        self.stats.setWordWrap(True)
+        v.addWidget(self.stats)
 
         self.list = QListWidget()
         self.list.setObjectName("ChatList")
@@ -119,13 +127,19 @@ class PeoplePage(QWidget):
                          else tr("pp_sub_none"))
         self.hint.setText(tr("pp_hint"))
         self.announce_btn.setVisible(role == mod.OWNER)
+        self.minver_btn.setVisible(role == mod.OWNER)
         self.list.clear()
         if role not in (mod.OWNER, mod.HONOR):
             self.count.setText("")
+            self.stats.setText("")
             return
         rows = self.mgr.rows
         online = sum(1 for r in rows if mod.is_online(r))
         self.count.setText(tr("pp_count", n=len(rows)) + "   ·   🟢 " + tr("pp_online", n=online))
+        st = mod.stats(rows)
+        vers = "   ".join(f"v{v}: {n}" for v, n in st["versions"])
+        minv = ("   ·   ⬆ " + tr("pp_min_is", v=self.mgr.min_version)) if self.mgr.min_version else ""
+        self.stats.setText(f"🆕 {tr('pp_new_today', n=st['new_today'])}   ·   📊 {vers}{minv}")
         rows = mod.filter_rows(rows, self.filter.currentData() or "all", __version__)
         q = self.search.text().strip().lower()
         rows = [r for r in rows if not q or q in r["name"].lower() or q in r["id"]]
@@ -169,6 +183,11 @@ class PeoplePage(QWidget):
         act = lambda a, m=None: self._act(a, tid, m, name)
         m = QMenu(self)
         target_staff = r["role"] in (mod.OWNER, mod.HONOR)
+        if tid != self.mgr.my_id:
+            m.addAction("✉  " + tr("pp_msg")).triggered.connect(lambda: self._message(tid, name, "msg"))
+            if r["role"] != mod.OWNER:
+                m.addAction("⚠  " + tr("pp_warn")).triggered.connect(lambda: self._message(tid, name, "warn"))
+            m.addSeparator()
         if tid != self.mgr.my_id and r["role"] != mod.OWNER and (owner or not target_staff):
             if r["state"] == "banned":
                 if owner:
@@ -199,6 +218,17 @@ class PeoplePage(QWidget):
             if not ok:
                 return
         self.mgr.act(action, tid, minutes, name, reason)
+
+    def _message(self, tid, name, kind):
+        text, ok = QInputDialog.getMultiLineText(self, tr("pp_" + kind), tr("pp_msg_q", name=name))
+        if ok and text.strip():
+            self.mgr.send_message(tid, text.strip(), kind)
+
+    def _min_version(self):
+        text, ok = QInputDialog.getText(self, tr("pp_min_version"), tr("pp_min_version_q"),
+                                        QLineEdit.EchoMode.Normal, self.mgr.min_version or __version__)
+        if ok:
+            self.mgr.set_min_version(text.strip())
 
     def _announce(self):
         text, ok = QInputDialog.getMultiLineText(self, tr("pp_announce"), tr("pp_announce_q"))
@@ -234,8 +264,18 @@ class LockOverlay(QFrame):
         self.why.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.why.setWordWrap(True)
         self.why.hide()
+        self.get_update = QPushButton("⬇  " + tr("pp_update_btn"))
+        self.get_update.setObjectName("Primary")
+        self.get_update.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.get_update.clicked.connect(self._download)
+        self.get_update.hide()
         for w in (self.icon, self.title, self.text, self.why):
             v.addWidget(w)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        row.addWidget(self.get_update)
+        row.addStretch(1)
+        v.addLayout(row)
         v.addStretch(1)
         self.until = 0.0
         self.tick = QTimer(self)
@@ -253,8 +293,10 @@ class LockOverlay(QFrame):
             self.tick.stop()
             self.hide()
             return
-        self.icon.setText("⛔" if state == "banned" else "⏱")
-        self.title.setText(tr("pp_lock_banned") if state == "banned" else tr("pp_lock_timeout"))
+        self.state = state
+        self.get_update.setVisible(state == "update")
+        self.icon.setText({"banned": "⛔", "update": "⬆"}.get(state, "⏱"))
+        self.title.setText({"banned": tr("pp_lock_banned"), "update": tr("pp_lock_update")}.get(state, tr("pp_lock_timeout")))
         self._tick()
         if state == "timeout":
             self.tick.start()
@@ -262,7 +304,15 @@ class LockOverlay(QFrame):
         self.show()
         self.raise_()
 
+    def _download(self):
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        QDesktopServices.openUrl(QUrl(SETUP_URL))
+
     def _tick(self):
+        if getattr(self, "state", "") == "update":
+            self.text.setText(tr("pp_lock_update_d", v=__version__))
+            return
         if self.until == mod.FOREVER:
             self.text.setText(tr("pp_lock_banned_d"))
             return
