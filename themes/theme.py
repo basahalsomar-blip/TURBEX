@@ -77,11 +77,13 @@ QPushButton#Nav:checked {{ background: {acc_grad}; color: white; border-left: 3p
 QPushButton#Nav[rtl="true"]:checked {{ border-left: none; border-right: 3px solid white; }}
 /* ---------- home */
 #Greeting {{ font-size: 22pt; font-weight: 900; }}
-#LiveChip {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 14px; padding: 8px 16px;
-    min-width: 70px; font-weight: 700; color: {p.text}; }}
-#LiveChip[state="ok"] {{ border-color: {soft('#22c55e', 0.45)}; }}
-#LiveChip[state="warn"] {{ border-color: {soft('#f59e0b', 0.6)}; color: #f59e0b; }}
-#LiveChip[state="bad"] {{ border-color: {soft('#ef4444', 0.6)}; color: #ef4444; }}
+#LiveMeter {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 16px; }}
+#LiveMeter[state="warn"] {{ border-color: {soft('#f59e0b', 0.6)}; }}
+#LiveMeter[state="bad"] {{ border-color: {soft('#ef4444', 0.7)}; }}
+#MeterName {{ color: {p.muted}; font-size: 9pt; font-weight: 700; }}
+#MeterValue {{ font-size: 12pt; font-weight: 900; }}
+#SectionBar {{ background: {acc_grad}; border-radius: 2px; }}
+#StatCard #StatValue {{ font-size: 20pt; font-weight: 900; color: {p.text}; }}
 QPushButton#ToolCard {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 16px; text-align: left; padding: 0; }}
 QPushButton#ToolCard:hover {{ border-color: {p.accent}; background: {acc_soft}; }}
 QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}

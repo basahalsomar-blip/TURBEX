@@ -87,3 +87,21 @@ def test_install_command_has_no_cmd_quoting():
     assert f"-ArgumentList '{updater.SETUP_ARGS}'" in script and '"' not in script
     line = subprocess.list2cmdline(args)
     assert '\\"' not in line
+
+
+def test_home_meters_and_stat_cards():
+    QApplication.instance() or QApplication([])
+    from ui.pages.home import METERS, STATS, LiveMeter, StatCard
+    key, icon, color = METERS[0]
+    m = LiveMeter(key, icon, color)
+    m.set(42)
+    assert m.state == "ok" and m.val.text() == "42%" and m.bar.value() == 42
+    m.set(75)
+    assert m.state == "warn"
+    m.set(95)
+    assert m.state == "bad" and m.property("state") == "bad"
+    for attr, label, icon, c1, c2 in STATS:
+        assert label in S
+        c = StatCard(label, icon, c1, c2)
+        c.set("7")
+        assert c.value.text() == "7"

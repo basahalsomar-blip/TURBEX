@@ -5,12 +5,14 @@ import datetime
 import os
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QScrollArea, QSizePolicy,
+                               QVBoxLayout, QWidget)
 
-from app.i18n import language, relative_time, tr
+from app.i18n import is_rtl, language, relative_time, tr
 from gamestats.stats import fmt_duration
 from integrations import catalog
-from ui.widgets.common import HeroBanner, StatTile, h_label, platform_badge
+from ui.widgets.common import HeroBanner, h_label
 from ui.widgets.game_grid import GameGrid
 
 
@@ -18,33 +20,155 @@ TOOLS = (("protection", "🛡", "#22c55e", "#0ea5e9"),
          ("specs", "🖥", "#6366f1", "#a855f7"), ("programs", "▤", "#0ea5e9", "#6366f1"), ("gamers", "🎮", "#8b5cf6", "#ec4899"),
          ("update", "⬆", "#ec4899", "#f97316"))
 
+# live system meters: key, icon, colour
+METERS = (("cpu", "⚙", "#0ea5e9"), ("ram", "▦", "#8b5cf6"), ("disk", "◫", "#f59e0b"))
+
+# library stat cards: attribute, label key, icon, gradient
+STATS = (("t_total", "stat_total", "🎮", "#8b5cf6", "#6366f1"),
+         ("t_inst", "stat_installed", "✓", "#22c55e", "#14b8a6"),
+         ("t_tracked", "stat_tracked", "⏱", "#0ea5e9", "#6366f1"),
+         ("t_plat", "stat_platform", "🕹", "#f59e0b", "#ef4444"))
+
+
+def rgba(hex_color: str, a: float) -> str:
+    c = QColor(hex_color)
+    return f"rgba({c.red()},{c.green()},{c.blue()},{a})"
+
+
+def grad(c1: str, c2: str) -> str:
+    return f"qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {c1}, stop:1 {c2})"
+
+
+def icon_badge(icon: str, c1: str, c2: str, size: int = 42) -> QLabel:
+    ic = QLabel(icon)
+    ic.setFixedSize(size, size)
+    ic.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    ic.setStyleSheet(f"background: {grad(c1, c2)}; border-radius: {size // 3}px; font-size: {int(size * 0.38)}pt;"
+                     "color: white;")
+    return ic
+
+
+def section_head(text: str) -> QHBoxLayout:
+    """Section title with a small accent bar in front of it."""
+    h = QHBoxLayout()
+    h.setSpacing(10)
+    bar = QFrame()
+    bar.setObjectName("SectionBar")
+    bar.setFixedSize(5, 22)
+    h.addWidget(bar)
+    h.addWidget(h_label(text))
+    return h
+
 
 class ToolCard(QPushButton):
-    """Clickable quick-tool card: gradient icon, title, one-line description."""
+    """Clickable quick-tool card: tinted gradient background, icon, title, description and an arrow."""
 
     def __init__(self, key, icon, c1, c2):
         super().__init__()
         self.setObjectName("ToolCard")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setMinimumHeight(118)
+        self.setMinimumHeight(132)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setStyleSheet(
+            f"QPushButton#ToolCard {{ background: {grad(rgba(c1, 0.20), rgba(c2, 0.04))};"
+            f" border: 1px solid {rgba(c1, 0.35)}; border-radius: 18px; }}"
+            f"QPushButton#ToolCard:hover {{ background: {grad(rgba(c1, 0.34), rgba(c2, 0.12))}; border-color: {c1}; }}"
+            f"QPushButton#ToolCard:pressed {{ background: {grad(rgba(c1, 0.45), rgba(c2, 0.2))}; }}")
         v = QVBoxLayout(self)
         v.setContentsMargins(16, 14, 16, 14)
         v.setSpacing(6)
-        ic = QLabel(icon)
-        ic.setFixedSize(42, 42)
-        ic.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        ic.setStyleSheet(f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {c1}, stop:1 {c2});"
-                         "border-radius: 12px; font-size: 16pt; color: white;")
+        top = QHBoxLayout()
+        ic = icon_badge(icon, c1, c2, 44)
+        arrow = QLabel("‹" if is_rtl() else "›")
+        arrow.setStyleSheet(f"color: {c1}; font-size: 20pt; font-weight: 900; background: transparent;")
+        top.addWidget(ic)
+        top.addStretch(1)
+        top.addWidget(arrow)
         t = QLabel(tr("home_tool_" + key))
         t.setObjectName("ToolTitle")
         d = QLabel(tr("home_tool_" + key + "_d"))
         d.setObjectName("Small")
         d.setWordWrap(True)
-        for w in (ic, t, d):
+        for w in (ic, arrow, t, d):
             w.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-            v.addWidget(w)
+        v.addLayout(top)
+        v.addWidget(t)
+        v.addWidget(d)
         v.addStretch(1)
+
+
+class StatCard(QFrame):
+    """Library number with a coloured icon badge."""
+
+    def __init__(self, label: str, icon: str, c1: str, c2: str):
+        super().__init__()
+        self.setObjectName("StatCard")
+        self.setStyleSheet(f"QFrame#StatCard {{ background: {grad(rgba(c1, 0.16), rgba(c2, 0.03))};"
+                           f" border: 1px solid {rgba(c1, 0.30)}; border-radius: 18px; }}")
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        h = QHBoxLayout(self)
+        h.setContentsMargins(18, 16, 18, 16)
+        h.setSpacing(14)
+        h.addWidget(icon_badge(icon, c1, c2, 48))
+        v = QVBoxLayout()
+        v.setSpacing(0)
+        self.value = QLabel("—")
+        self.value.setObjectName("StatValue")
+        self.label = QLabel(label)
+        self.label.setObjectName("StatLabel")
+        self.label.setWordWrap(True)
+        v.addWidget(self.value)
+        v.addWidget(self.label)
+        h.addLayout(v, 1)
+
+    def set(self, value: str):
+        self.value.setText(value)
+
+
+class LiveMeter(QFrame):
+    """CPU / RAM / disk usage: icon, name, percentage and a thin bar that turns amber/red when high."""
+
+    def __init__(self, key: str, icon: str, color: str):
+        super().__init__()
+        self.setObjectName("LiveMeter")
+        self.color = color
+        self.setFixedWidth(150)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(14, 10, 14, 12)
+        v.setSpacing(6)
+        top = QHBoxLayout()
+        top.setSpacing(8)
+        top.addWidget(icon_badge(icon, color, color, 26))
+        name = QLabel(tr("chip_" + key))
+        name.setObjectName("MeterName")
+        top.addWidget(name)
+        top.addStretch(1)
+        self.val = QLabel("—")
+        self.val.setObjectName("MeterValue")
+        top.addWidget(self.val)
+        v.addLayout(top)
+        self.bar = QProgressBar()
+        self.bar.setObjectName("MeterBar")
+        self.bar.setRange(0, 100)
+        self.bar.setTextVisible(False)
+        self.bar.setFixedHeight(6)
+        v.addWidget(self.bar)
+        self.state = None
+        self.set(0)
+
+    def set(self, val: float):
+        self.val.setText(f"{val:.0f}%")
+        self.bar.setValue(int(val))
+        state = "bad" if val >= 90 else ("warn" if val >= 70 else "ok")
+        if state != self.state:
+            self.state = state
+            c = {"ok": self.color, "warn": "#f59e0b", "bad": "#ef4444"}[state]
+            self.bar.setStyleSheet(f"QProgressBar {{ background: {rgba(c, 0.15)}; border: none; border-radius: 3px; }}"
+                                   f"QProgressBar::chunk {{ background: {c}; border-radius: 3px; }}")
+            self.val.setStyleSheet("" if state == "ok" else f"color: {c};")
+            self.setProperty("state", state)
+            self.style().unpolish(self)
+            self.style().polish(self)
 
 
 class HomePage(QScrollArea):
@@ -74,13 +198,12 @@ class HomePage(QScrollArea):
         gv.addWidget(self.greet)
         gv.addWidget(self.greet_sub)
         gh.addLayout(gv, 1)
+        gh.setSpacing(12)
         self.chips = {}
-        for key in ("cpu", "ram", "disk"):
-            c = QLabel()
-            c.setObjectName("LiveChip")
-            c.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            gh.addWidget(c)
-            self.chips[key] = c
+        for key, icon, color in METERS:
+            m = LiveMeter(key, icon, color)
+            gh.addWidget(m)
+            self.chips[key] = m
         self.v.addLayout(gh)
         self._greet()
         self.live = QTimer(self)
@@ -128,18 +251,16 @@ class HomePage(QScrollArea):
         # stats
         tiles = QHBoxLayout()
         tiles.setSpacing(14)
-        self.t_total = StatTile(tr("stat_total"))
-        self.t_inst = StatTile(tr("stat_installed"))
-        self.t_tracked = StatTile(tr("stat_tracked"))
-        self.t_plat = StatTile(tr("stat_platform"))
-        for t in (self.t_total, self.t_inst, self.t_tracked, self.t_plat):
-            tiles.addWidget(t)
+        for attr, label, icon, c1, c2 in STATS:
+            card = StatCard(tr(label), icon, c1, c2)
+            setattr(self, attr, card)
+            tiles.addWidget(card)
         self.v.addLayout(tiles)
 
         # quick tools
         tw = QVBoxLayout()
-        tw.setSpacing(10)
-        tw.addWidget(h_label(tr("home_tools")))
+        tw.setSpacing(12)
+        tw.addLayout(section_head(tr("home_tools")))
         tr_row = QHBoxLayout()
         tr_row.setSpacing(12)
         self.tool_cards = {}
@@ -160,8 +281,7 @@ class HomePage(QScrollArea):
             wl = QVBoxLayout(wrap)
             wl.setContentsMargins(0, 0, 0, 0)
             wl.setSpacing(8)
-            head = QHBoxLayout()
-            head.addWidget(h_label(tr(title)))
+            head = section_head(tr(title))
             head.addStretch(1)
             more = QPushButton(tr("see_all"))
             more.setObjectName("Ghost")
@@ -264,13 +384,7 @@ class HomePage(QScrollArea):
                 c.hide()
             return
         for key, val in (("cpu", cpu), ("ram", ram), ("disk", disk)):
-            c = self.chips[key]
-            state = "bad" if val >= 90 else ("warn" if val >= 70 else "ok")
-            c.setText(f"{tr('chip_' + key)}\n{val:.0f}%")
-            if c.property("state") != state:
-                c.setProperty("state", state)
-                c.style().unpolish(c)
-                c.style().polish(c)
+            self.chips[key].set(val)
 
     def _ctx(self, gid, pos):
         from ui.game_menu import build_game_menu
