@@ -308,3 +308,30 @@ def year_summary(sessions: list, year: int) -> dict:
             "games": len(per_game), "top_game": top, "top_secs": per_game[top],
             "month": max(per_month, key=per_month.get), "longest": max(s["duration_s"] for s in ys),
             "streak": best_streak(ys)}
+
+
+# ---------------------------------------------------------------------------------------- on this day
+def on_this_day(sessions: list, today: Optional[dt.date] = None) -> Optional[tuple]:
+    """("year"|"month"|"week", game_id) for the game you played most exactly a year, a month or a week ago."""
+    today = today or dt.date.today()
+
+    def back_months(n):
+        y, m = today.year, today.month - n
+        while m <= 0:
+            m += 12
+            y -= 1
+        try:
+            return dt.date(y, m, today.day)
+        except ValueError:          # e.g. 31st in a 30-day month
+            return None
+
+    for key, day in (("year", back_months(12)), ("month", back_months(1)), ("week", today - dt.timedelta(days=7))):
+        if day is None:
+            continue
+        per = {}
+        for s in sessions:
+            if (s.get("duration_s") or 0) > 0 and _day(s["started_at"]) == day:
+                per[s.get("game_id")] = per.get(s.get("game_id"), 0) + s["duration_s"]
+        if per:
+            return key, max(per, key=per.get)
+    return None

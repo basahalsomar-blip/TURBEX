@@ -139,3 +139,18 @@ def countdown(when: dt.datetime, now: Optional[dt.datetime] = None) -> str:
     h, rest = divmod(rest, 3600)
     m, s = divmod(rest, 60)
     return (f"{d}d " if d else "") + f"{h:02d}:{m:02d}:{s:02d}"
+
+
+def shot_of_the_day(shots: list, day: Optional[dt.date] = None) -> Optional[dict]:
+    """One of your screenshots, the same all day, a different one tomorrow."""
+    if not shots:
+        return None
+    day = day or dt.date.today()
+    ordered = sorted(shots, key=lambda s: s["path"])
+    return ordered[day.toordinal() % len(ordered)]
+
+
+def new_free_titles(games: list, seen: list) -> list:
+    """Free-right-now titles you haven't been told about yet."""
+    known = set(seen or [])
+    return [g["title"] for g in games if g["state"] == "now" and g["title"] and g["title"] not in known]

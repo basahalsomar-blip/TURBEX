@@ -1,6 +1,7 @@
 """Main window: sidebar navigation, top bar (search / scan / add), page stack, tray."""
 from __future__ import annotations
 
+import os
 import sys
 
 from PySide6.QtCore import Qt, QTimer, Signal
@@ -364,6 +365,50 @@ class MainWindow(QMainWindow):
         self._side_timer = QTimer(self)
         self._side_timer.timeout.connect(self.refresh_sidebar)
         self._side_timer.start(60_000)
+        self._free_new: list = []
+        if "PYTEST_CURRENT_TEST" not in os.environ:
+            QTimer.singleShot(20_000, self._check_free_games)
+            self._free_timer = QTimer(self)
+            self._free_timer.timeout.connect(self._check_free_games)
+            self._free_timer.start(6 * 3600 * 1000)
+
+    # ------------------------------------------------------------------ new free games
+    def _check_free_games(self):
+        from PySide6.QtCore import QThreadPool
+        from app.i18n import language
+        from core import media
+        from ui.controller import Worker
+        w = Worker(media.fetch_free_games, language())
+        w.s.done.connect(self._free_checked)
+        QThreadPool.globalInstance().start(w)
+
+    def _seen_free(self) -> list:
+        import json
+        try:
+            v = json.loads(self.ctl.settings.get("free_seen") or "[]")
+        except (TypeError, ValueError):
+            v = []
+        return v if isinstance(v, list) else []
+
+    def _free_checked(self, games):
+        from core import media
+        self._free_new = media.new_free_titles(games, self._seen_free())
+        if self._free_new and self.stack.currentIndex() != self.PAGE["free"]:
+            self.ctl.toast.emit("🎁  " + tr("fg_new_toast", name=" · ".join(self._free_new)), "success")
+            if self.tray and not self.isVisible():
+                self.tray.showMessage("TURBEX", tr("fg_new_toast", name=" · ".join(self._free_new)))
+        elif self._free_new:
+            self._mark_free_seen()
+        self._set_count("nav_free", len(self._free_new), hot=True)
+
+    def _mark_free_seen(self):
+        import json
+        if not self._free_new:
+            return
+        seen = (self._seen_free() + self._free_new)[-60:]
+        self.ctl.settings.set("free_seen", json.dumps(seen, ensure_ascii=False))
+        self._free_new = []
+        self._set_count("nav_free", 0)
 
     # ------------------------------------------------------------------ sidebar extras
     def refresh_sidebar(self):
@@ -435,6 +480,8 @@ class MainWindow(QMainWindow):
         if set_button:
             self.nav.button(idx).setChecked(True)
         self.stack.setCurrentIndex(idx)
+        if idx == self.PAGE.get("free"):
+            self._mark_free_seen()
         fade_in(self.stack.currentWidget())
         for b in self.coll_buttons():
             b.setChecked(False)

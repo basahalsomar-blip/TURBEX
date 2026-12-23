@@ -316,6 +316,13 @@ class HomePage(QScrollArea):
             mini.addWidget(b)
             self.mini[key] = (val, bar)
         self.v.addLayout(mini)
+        self.memory = QPushButton()
+        self.memory.setObjectName("MemoryBar")
+        self.memory.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.memory.hide()
+        self.memory_gid = None
+        self.memory.clicked.connect(lambda: self.memory_gid and self.open_game.emit(self.memory_gid))
+        self.v.addWidget(self.memory)
         self.free_title = None
 
         self.rows = {}
@@ -415,6 +422,12 @@ class HomePage(QScrollArea):
             sess = self.ctl.db.sessions()
         except Exception:
             sess = []
+        mem = fun.on_this_day(sess)
+        g = self.ctl.game(mem[1]) if mem and hasattr(self.ctl, "game") else None
+        self.memory_gid = g.id if g else None
+        self.memory.setVisible(g is not None)
+        if g is not None:
+            self.memory.setText("🕰  " + tr("memory_" + mem[0], name=g.title))
         ch = fun.challenges(sess)
         done = sum(1 for _, a, t in ch if a >= t)
         val, bar = self.mini["challenges"]

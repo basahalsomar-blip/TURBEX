@@ -90,6 +90,10 @@ QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}
 #ToolTitle {{ font-size: 11pt; font-weight: 800; }}
 QPushButton#IconBtn {{ padding: 0; font-size: 13pt; border-radius: 19px; }}
 #LockOverlay {{ background: {p.bg}; }}
+QPushButton#MemoryBar {{ background: {acc_soft}; border: 1px solid {soft(p.accent, 0.45)}; border-radius: 12px; padding: 10px 16px; font-weight: 700; color: {p.text}; text-align: left; }}
+QPushButton#MemoryBar:hover {{ border: 1px solid {p.accent}; }}
+QPushButton#DailyShot {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 16px; font-size: 12pt; font-weight: 800; color: {p.text}; }}
+QPushButton#DailyShot:hover {{ border: 1px solid {p.accent}; }}
 #Wrapped {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {p.accent}, stop:0.55 #ff5c8a, stop:1 #f59e0b); border-radius: 18px; }}
 #WrappedTitle {{ color: white; font-size: 17pt; font-weight: 900; background: transparent; }}
 #WrappedCell {{ background: rgba(0, 0, 0, 0.22); border-radius: 12px; }}

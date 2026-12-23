@@ -189,3 +189,48 @@ def test_wheel_history_and_past_weeks_ui():
     ch = ChallengesPage(ctl)
     ch.refresh()
     assert ch.past.count() == 6
+
+
+def test_share_free_seen_and_daily_shot():
+    import datetime as dt
+    from core import media
+    items = wishlist.add([], "Hades", "low", now=1)
+    items = wishlist.add(items, "Elden Ring", "high", "sale", now=2)
+    items = wishlist.add(items, "GTA", now=3)
+    items = wishlist.toggle_done(items, "GTA")
+    txt = wishlist.share_text(items, "My list")
+    assert txt.splitlines() == ["🎮 My list", "🔥 Elden Ring — sale", "💤 Hades"]
+    games = [{"title": "A", "state": "now"}, {"title": "B", "state": "soon"}, {"title": "C", "state": "now"}]
+    assert media.new_free_titles(games, ["A"]) == ["C"]
+    assert media.new_free_titles(games, []) == ["A", "C"]
+    shots = [{"path": p} for p in ("c.png", "a.png", "b.png")]
+    d = dt.date(2026, 12, 23)
+    pick = media.shot_of_the_day(shots, d)
+    assert pick == media.shot_of_the_day(list(reversed(shots)), d)          # same all day, whatever the order
+    assert pick != media.shot_of_the_day(shots, d + dt.timedelta(days=1))
+    assert media.shot_of_the_day([]) is None
+
+
+def test_daily_limit_ui():
+    import time
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from PySide6.QtCore import QObject, Signal
+    from ui.pages.extras import BreakTimerPage
+
+    class Ctl(QObject):
+        toast = Signal(str, str)
+        running_changed = Signal(int, bool)
+
+    ctl = Ctl()
+    ctl.settings = FakeSettings()
+    now = int(time.time())
+    ctl.db = SimpleNamespace(sessions=lambda **k: [{"started_at": now - 60, "duration_s": 3 * 3600, "game_id": 1}])
+    t = BreakTimerPage(ctl)
+    t.limit_box.setCurrentIndex(t.limit_box.findData(2))
+    assert ctl.settings["daily_limit_h"] == 2
+    assert t.limit_bar.value() == 100
+    t.limit_box.setCurrentIndex(t.limit_box.findData(0))
+    assert not t.limit_bar.isVisibleTo(t)
+    for k in ("bt_limit", "bt_limit_left", "bt_limit_over", "wish_share", "fg_new_toast", "ss_daily"):
+        assert k in S

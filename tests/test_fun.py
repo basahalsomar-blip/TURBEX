@@ -185,3 +185,18 @@ def test_year_summary_and_past_weeks():
         assert f"month_{m}" in S
     for k in ("wr_title", "wr_top", "live_cpu", "live_free", "wheel_history", "wc_past"):
         assert k in S
+
+
+def test_on_this_day():
+    assert fun.on_this_day([], TODAY) is None
+    year_ago = dt.date(TODAY.year - 1, TODAY.month, TODAY.day)
+    month_ago = dt.date(TODAY.year, TODAY.month - 1, TODAY.day) if TODAY.month > 1 else dt.date(TODAY.year - 1, 12, TODAY.day)
+    week_ago = TODAY - dt.timedelta(days=7)
+    assert fun.on_this_day([sess(week_ago, gid=3)], TODAY) == ("week", 3)
+    assert fun.on_this_day([sess(week_ago, gid=3), sess(month_ago, gid=2)], TODAY) == ("month", 2)
+    assert fun.on_this_day([sess(month_ago, gid=2), sess(year_ago, gid=1, dur=10),
+                            sess(year_ago, gid=5, dur=50)], TODAY) == ("year", 5)
+    assert fun.on_this_day([sess(year_ago, gid=1, dur=0)], TODAY) is None
+    assert fun.on_this_day([], dt.date(2026, 3, 31)) is None                 # Feb 31 doesn't exist: no crash
+    for k in ("memory_year", "memory_month", "memory_week"):
+        assert k in S

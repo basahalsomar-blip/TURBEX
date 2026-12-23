@@ -75,3 +75,13 @@ def free_matches(items: list, free_titles: list) -> set:
         if not it["done"] and len(n) >= 3 and any(n == f or n in f or f in n for f in free):
             out.add(it["name"])
     return out
+
+
+def share_text(items: list, title: str = "My TURBEX wishlist") -> str:
+    """Plain text to paste in a chat: games not got yet, most wanted first."""
+    icon = {"high": "🔥", "normal": "⭐", "low": "💤"}
+    lines = [f"🎮 {title}"]
+    for it in sorted_items(items):
+        if not it["done"]:
+            lines.append(f"{icon.get(it['priority'], '⭐')} {it['name']}" + (f" — {it['note']}" if it["note"] else ""))
+    return "\n".join(lines)

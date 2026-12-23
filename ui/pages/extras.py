@@ -435,9 +435,15 @@ class WishlistPage(QScrollArea):
         al.addWidget(self.note, 3)
         al.addWidget(ab)
         v.addWidget(add)
+        crow = QHBoxLayout()
         self.count = QLabel()
         self.count.setObjectName("Muted")
-        v.addWidget(self.count)
+        crow.addWidget(self.count, 1)
+        share = QPushButton("⧉  " + tr("wish_share"))
+        share.setCursor(Qt.CursorShape.PointingHandCursor)
+        share.clicked.connect(self._share)
+        crow.addWidget(share)
+        v.addLayout(crow)
         self.list_box = QVBoxLayout()
         self.list_box.setSpacing(8)
         v.addLayout(self.list_box)
@@ -542,6 +548,14 @@ class WishlistPage(QScrollArea):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             h.addWidget(b)
         return row
+
+    def _share(self):
+        from PySide6.QtGui import QGuiApplication
+        if not any(not i["done"] for i in self.items):
+            self.ctl.toast.emit(tr("wish_empty"), "info")
+            return
+        QGuiApplication.clipboard().setText(wishlist.share_text(self.items, tr("wish_share_title")))
+        self.ctl.toast.emit(tr("wish_shared"), "success")
 
     def _toggle(self, name):
         self.items = wishlist.toggle_done(self.items, name)
@@ -722,6 +736,33 @@ class BreakTimerPage(QScrollArea):
         row.addStretch(1)
         cv.addLayout(row)
         v.addWidget(card)
+        # daily limit
+        lim = QFrame()
+        lim.setObjectName("Card")
+        lml = QVBoxLayout(lim)
+        lml.setContentsMargins(18, 14, 18, 14)
+        lml.setSpacing(8)
+        lh = QHBoxLayout()
+        lh.addWidget(h_label("📏  " + tr("bt_limit")))
+        lh.addStretch(1)
+        self.limit_box = QComboBox()
+        for hrs in (0, 1, 2, 3, 4, 5, 6):
+            self.limit_box.addItem(tr("bt_limit_off") if hrs == 0 else tr("bt_limit_h", n=hrs), hrs)
+        cur = int(self._get("daily_limit_h", 0) or 0)
+        self.limit_box.setCurrentIndex(max(0, self.limit_box.findData(cur)))
+        self.limit_box.currentIndexChanged.connect(self._limit_changed)
+        lh.addWidget(self.limit_box)
+        lml.addLayout(lh)
+        self.limit_bar = QProgressBar()
+        self.limit_bar.setObjectName("LiveBar")
+        self.limit_bar.setTextVisible(False)
+        self.limit_bar.setFixedHeight(10)
+        self.limit_text = QLabel()
+        self.limit_text.setObjectName("Muted")
+        lml.addWidget(self.limit_bar)
+        lml.addWidget(self.limit_text)
+        v.addWidget(lim)
+
         self.auto = QCheckBox(tr("bt_auto"))
         self.auto.setChecked(bool(self._get("break_auto", False)))
         self.auto.toggled.connect(lambda on: self.ctl.settings.set("break_auto", bool(on)))
@@ -749,6 +790,37 @@ class BreakTimerPage(QScrollArea):
         except Exception:
             val = None
         return default if val in (None, "") else val
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self.refresh_limit()
+
+    def _limit_changed(self):
+        self.ctl.settings.set("daily_limit_h", int(self.limit_box.currentData() or 0))
+        self.refresh_limit()
+
+    def refresh_limit(self):
+        from app.i18n import language
+        from gamestats import fun
+        from gamestats.stats import fmt_duration
+        hrs = int(self.limit_box.currentData() or 0)
+        try:
+            today = fun.today_seconds(self.ctl.db.sessions(since=int(__import__("time").time()) - 2 * 86400))
+        except Exception:
+            today = 0
+        played = fmt_duration(today, language()) if today else "0"
+        self.limit_bar.setVisible(hrs > 0)
+        if not hrs:
+            self.limit_text.setText(tr("bt_limit_today", t=played))
+            return
+        pct = min(100, int(today * 100 / (hrs * 3600)))
+        self.limit_bar.setValue(pct)
+        self.limit_bar.setProperty("level", "high" if pct >= 100 else ("mid" if pct >= 75 else "low"))
+        self.limit_bar.style().unpolish(self.limit_bar)
+        self.limit_bar.style().polish(self.limit_bar)
+        left = max(0, hrs * 3600 - today)
+        self.limit_text.setText(tr("bt_limit_over", t=played) if not left else
+                                tr("bt_limit_left", t=played, l=fmt_duration(left, language())))
 
     def _set_minutes(self, m):
         self.minutes = m
@@ -874,6 +946,16 @@ class ScreenshotsPage(QWidget):
         self.status = QLabel()
         self.status.setObjectName("Muted")
         v.addWidget(self.status)
+        # screenshot of the day
+        self.daily = QPushButton()
+        self.daily.setObjectName("DailyShot")
+        self.daily.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.daily.setFixedHeight(230)
+        self.daily.setIconSize(QSize(900, 210))
+        self.daily.hide()
+        self.daily_path = None
+        self.daily.clicked.connect(self._view_daily)
+        v.addWidget(self.daily)
         self.grid = QListWidget()
         self.grid.setObjectName("ShotGrid")
         self.grid.setViewMode(QListWidget.ViewMode.IconMode)
@@ -907,6 +989,13 @@ class ScreenshotsPage(QWidget):
     def _listed(self, shots):
         self.shots = shots
         self._fill()
+        from core import media
+        pick = media.shot_of_the_day(shots)
+        self.daily_path = pick["path"] if pick else None
+        if pick:
+            _bg(_thumbs, [pick["path"]], 900, 210, done=self._got_daily)
+        else:
+            self.daily.hide()
         missing = [s["path"] for s in shots if s["path"] not in self.thumbs]
         if missing:
             _bg(_thumbs, missing, done=self._got_thumbs)
@@ -934,6 +1023,20 @@ class ScreenshotsPage(QWidget):
             it.setToolTip(s["path"])
             self.grid.addItem(it)
         self.status.setText(tr("ss_count", n=len(shots)) if shots else tr("ss_empty"))
+
+    def _got_daily(self, pairs):
+        from PySide6.QtGui import QIcon, QPixmap
+        if not pairs or pairs[0][1] is None:
+            return
+        self.daily.setIcon(QIcon(QPixmap.fromImage(pairs[0][1])))
+        self.daily.setText("   ⭐  " + tr("ss_daily"))
+        self.daily.show()
+
+    def _view_daily(self):
+        if self.daily_path:
+            paths = [s["path"] for s in self.shots]
+            i = paths.index(self.daily_path) if self.daily_path in paths else 0
+            self.lightbox = Lightbox(self, paths or [self.daily_path], i)
 
     def _view(self, it):
         paths = [self.grid.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.grid.count())]
