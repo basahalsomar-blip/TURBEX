@@ -111,7 +111,7 @@ def test_people_page_and_lock_screen(tmp_path):
     mgr = ModerationManager(Ctl(), HON)
     d = mod.empty()
     d["owner"], d["honor"] = OWNER, [HON]
-    mod.add_people(d, {P1: "Pat"})
+    mod.add_people(d, {P1: "Pat", HON: "Hana"})
     mgr._store(d)
     assert mgr.can_see() and mgr.role == mod.HONOR
     page = PeoplePage(Ctl(), mgr)
