@@ -15,6 +15,7 @@ from themes.theme import make_palette
 from ui.command_palette import CommandPalette
 from ui.dialogs.dialogs import AddGameDialog
 from ui.pages.details import DetailsPage
+from ui.pages.gamers import GamersPage
 from ui.pages.home import HomePage
 from ui.pages.library import LibraryPage
 from ui.pages.performance import PerformancePage
@@ -92,8 +93,8 @@ class MainWindow(QMainWindow):
         self.nav_buttons = {}
         # button id == page index in the stack (see the page list below)
         NAV = {"nav_home": (0, "⌂"), "nav_library": (1, "▦"), "nav_stats": (2, "◔"), "nav_perf": (3, "⚡"),
-               "nav_protect": (4, "🛡"), "nav_specs": (5, "🖥"), "nav_programs": (6, "▤"), "nav_update": (7, "⬆")}
-        self.PAGE = {"performance": 3, "protection": 4, "specs": 5, "programs": 6, "update": 7, "settings": 8}
+               "nav_protect": (4, "🛡"), "nav_specs": (5, "🖥"), "nav_programs": (6, "▤"), "nav_gamers": (7, "🎮"), "nav_update": (8, "⬆")}
+        self.PAGE = {"performance": 3, "protection": 4, "specs": 5, "programs": 6, "gamers": 7, "update": 8, "settings": 9}
 
         def nav_button(key):
             idx, icon = NAV[key]
@@ -107,7 +108,7 @@ class MainWindow(QMainWindow):
             return b
 
         for section, keys in (("nav_sec_play", ("nav_home", "nav_library", "nav_stats")),
-                              ("nav_sec_tools", ("nav_perf", "nav_protect", "nav_specs", "nav_programs"))):
+                              ("nav_sec_tools", ("nav_perf", "nav_protect", "nav_specs", "nav_programs", "nav_gamers"))):
             lab = QLabel(tr(section))
             lab.setObjectName("SectionLabel")
             sv.addWidget(lab)
@@ -187,12 +188,13 @@ class MainWindow(QMainWindow):
         self.protection = ProtectionPage(ctl)
         self.specs = SpecsPage(ctl)
         self.programs = ProgramsPage(ctl)
+        self.gamers = GamersPage(ctl)
         self.update_page = UpdatePage(ctl)
         self.settings_page = SettingsPage(ctl)
         self.details = DetailsPage(ctl, pal_fn)
         # order == nav button ids / self.PAGE
         for p in (self.home, self.library, self.stats, self.performance, self.protection, self.specs, self.programs,
-                  self.update_page, self.settings_page, self.details):
+                  self.gamers, self.update_page, self.settings_page, self.details):
             self.stack.addWidget(p)
         cv.addWidget(self.stack, 1)
         h.addWidget(content, 1)
@@ -228,7 +230,7 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("Ctrl+N"), self, self.add_game)
         QShortcut(QKeySequence("Alt+Left"), self, self.go_back)
         QShortcut(QKeySequence("Escape"), self, self._escape)
-        for i in range(8):
+        for i in range(9):
             QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self, lambda i=i: self._nav(i, set_button=True))
 
         self._setup_tray()

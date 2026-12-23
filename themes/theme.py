@@ -87,6 +87,16 @@ QPushButton#ToolCard:hover {{ border-color: {p.accent}; background: {acc_soft}; 
 QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}
 #ToolTitle {{ font-size: 11pt; font-weight: 800; }}
 QPushButton#IconBtn {{ padding: 0; font-size: 13pt; border-radius: 19px; }}
+/* ---------- gamers (Store library style rows) */
+#AppRow {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 8px; }}
+#AppRow:hover {{ background: {p.surface2}; border-color: {soft(p.accent, 0.5)}; }}
+#AppName {{ font-size: 10.5pt; font-weight: 600; }}
+#AppStatus[state="off"] {{ color: {p.muted}; }}
+#AppStatus[state="update"] {{ color: {p.accent}; font-weight: 600; }}
+QPushButton#StoreBtn {{ background: {p.surface2}; border: 1px solid {p.border}; border-radius: 6px; padding: 7px 12px; }}
+QPushButton#StoreBtn:hover {{ background: {soft(p.accent, 0.18)}; }}
+QPushButton#MoreBtn {{ background: transparent; border: none; font-size: 14pt; font-weight: 900; border-radius: 6px; }}
+QPushButton#MoreBtn:hover {{ background: {p.surface2}; }}
 /* ---------- app update */
 #UpdHero {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {soft(p.accent, 0.22)}, stop:1 {p.surface});
     border: 1px solid {soft(p.accent, 0.35)}; border-radius: 18px; }}

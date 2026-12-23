@@ -15,7 +15,7 @@ from ui.widgets.game_grid import GameGrid
 
 
 TOOLS = (("performance", "⚡", "#f59e0b", "#ef4444"), ("protection", "🛡", "#22c55e", "#0ea5e9"),
-         ("specs", "🖥", "#6366f1", "#a855f7"), ("programs", "▤", "#0ea5e9", "#6366f1"),
+         ("specs", "🖥", "#6366f1", "#a855f7"), ("programs", "▤", "#0ea5e9", "#6366f1"), ("gamers", "🎮", "#8b5cf6", "#ec4899"),
          ("update", "⬆", "#ec4899", "#f97316"))
 
 
