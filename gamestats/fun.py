@@ -394,3 +394,25 @@ def last_months(sessions: list, n: int = 12, today: Optional[dt.date] = None) ->
         if (d.year, d.month) in totals:
             totals[(d.year, d.month)] += s.get("duration_s") or 0
     return [(m, y, totals[(y, m)]) for y, m in keys]
+
+
+# ---------------------------------------------------------------------------------------- gamer card
+def card_data(games: list, sessions: list, name: str, today: Optional[dt.date] = None) -> dict:
+    """Everything the shareable gamer card shows, from TURBEX sessions only."""
+    today = today or dt.date.today()
+    played = [s for s in sessions if (s.get("duration_s") or 0) > 0]
+    total = sum(s["duration_s"] for s in played)
+    lvl, prog = player_level(total)
+    by_id = {g.id: g for g in games}
+    top = []
+    for gid, secs in podium(played, 3):
+        g = by_id.get(gid)
+        if g is not None:
+            top.append({"title": g.title, "seconds": secs, "cover": getattr(g, "cover_path", None) or ""})
+    badges = achievements(games, played, today)
+    return {"name": (name or "").strip()[:24], "level": lvl, "progress": prog, "total": total,
+            "games": len({s.get("game_id") for s in played}), "library": len(games),
+            "streak": streak(played, today), "best_streak": best_streak(played),
+            "badges": sum(1 for b in badges if b.done), "badges_of": len(badges),
+            "badge_icons": [b.icon for b in badges if b.done][:8], "top": top,
+            "year": today.year, "year_total": year_summary(played, today.year).get("total", 0)}

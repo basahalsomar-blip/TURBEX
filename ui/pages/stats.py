@@ -151,7 +151,15 @@ class StatsPage(QScrollArea):
         v = QVBoxLayout(body)
         v.setContentsMargins(32, 8, 32, 32)
         v.setSpacing(18)
-        v.addWidget(h_label(tr("stats_title"), "H1"))
+        th = QHBoxLayout()
+        th.addWidget(h_label(tr("stats_title"), "H1"))
+        th.addStretch(1)
+        card_btn = QPushButton("🪪  " + tr("card_open"))
+        card_btn.setObjectName("Primary")
+        card_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        card_btn.clicked.connect(self.open_card)
+        th.addWidget(card_btn)
+        v.addLayout(th)
         note = QLabel(tr("stats_note"))
         note.setObjectName("Muted")
         note.setWordWrap(True)
@@ -345,6 +353,10 @@ class StatsPage(QScrollArea):
         self.empty.setVisible(not rows)
         self.refresh_badges()
         self.refresh_activity()
+
+    def open_card(self):
+        from ui.gamer_card import open_card
+        open_card(self.ctl, self.window())
 
     def refresh_activity(self):
         try:

@@ -189,6 +189,8 @@ class MainWindow(QMainWindow):
         self.player.setCursor(Qt.CursorShape.PointingHandCursor)
         self.player.setToolTip(tr("player_tip"))
         self.player.clicked.connect(lambda: self._nav(2, set_button=True))
+        self.player.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.player.customContextMenuRequested.connect(lambda _pos: self.stats.open_card())
         pl = QHBoxLayout(self.player)
         pl.setContentsMargins(10, 8, 10, 8)
         pl.setSpacing(10)
