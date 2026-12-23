@@ -62,6 +62,10 @@ class ProgramsPage(QWidget):
         for t in (self.t_count, self.t_upd, self.t_size):
             tiles.addWidget(t)
         v.addLayout(tiles)
+        self.biggest = QLabel()
+        self.biggest.setObjectName("Muted")
+        self.biggest.setWordWrap(True)
+        v.addWidget(self.biggest)
 
         bar = QHBoxLayout()
         bar.setSpacing(8)
@@ -117,6 +121,10 @@ class ProgramsPage(QWidget):
 
     def _listed(self, items):
         self.items = items
+        from core import pc_score
+        top = pc_score.programs_summary(items)["biggest"]
+        self.biggest.setText(("🐘  " + tr("prog_biggest") + "   " + "   ·   ".join(
+            f"{n} ({sz / 1048576:.1f} GB)" if sz >= 1048576 else f"{n} ({sz // 1024} MB)" for n, sz in top)) if top else "")
         programs.match_updates(self.items, self.upgrades)
         self._fill()
 

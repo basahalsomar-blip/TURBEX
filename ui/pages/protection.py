@@ -182,6 +182,34 @@ class ProtectionPage(QScrollArea):
         self.task_label.hide()
         v.addWidget(self.task_label)
 
+        from core import pc_score
+        tip = QFrame()
+        tip.setObjectName("TipCard")
+        th = QHBoxLayout(tip)
+        th.setContentsMargins(18, 12, 18, 12)
+        ti = QLabel("💡")
+        ti.setObjectName("TipIcon")
+        th.addWidget(ti)
+        tt = QVBoxLayout()
+        tt.setSpacing(2)
+        tlab = QLabel(tr("sec_tip_title"))
+        tlab.setObjectName("H2")
+        self.tip_text = QLabel(tr("sec_tip_" + str(pc_score.tip_of_day())))
+        self.tip_text.setObjectName("Muted")
+        self.tip_text.setWordWrap(True)
+        tt.addWidget(tlab)
+        tt.addWidget(self.tip_text)
+        th.addLayout(tt, 1)
+        nxt = QPushButton("→")
+        nxt.setObjectName("IconBtn")
+        nxt.setFixedSize(34, 34)
+        nxt.setToolTip(tr("sec_tip_next"))
+        nxt.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.tip_n = pc_score.tip_of_day()
+        nxt.clicked.connect(self._next_tip)
+        th.addWidget(nxt)
+        v.addWidget(tip)
+
         v.addWidget(h_label(tr("sec_checks")))
         self.grid_host = QWidget()
         self.grid = QGridLayout(self.grid_host)
@@ -193,6 +221,11 @@ class ProtectionPage(QScrollArea):
         note.setWordWrap(True)
         v.addWidget(note)
         v.addStretch(1)
+
+    def _next_tip(self):
+        from core import pc_score
+        self.tip_n = self.tip_n % pc_score.TIPS + 1
+        self.tip_text.setText(tr("sec_tip_" + str(self.tip_n)))
 
     # ------------------------------------------------------------------ loading
     def showEvent(self, e):

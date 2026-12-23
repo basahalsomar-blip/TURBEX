@@ -112,6 +112,28 @@ class SpecsPage(QScrollArea):
             tiles.addWidget(t)
         v.addLayout(tiles)
 
+        # gaming score
+        self.score_card = QFrame()
+        self.score_card.setObjectName("ScoreCard")
+        sh = QHBoxLayout(self.score_card)
+        sh.setContentsMargins(22, 16, 22, 16)
+        sh.setSpacing(18)
+        self.score_num = QLabel("—")
+        self.score_num.setObjectName("ScoreNum")
+        sh.addWidget(self.score_num)
+        sv = QVBoxLayout()
+        sv.setSpacing(2)
+        self.score_title = QLabel(tr("score_title"))
+        self.score_title.setObjectName("H2")
+        self.score_desc = QLabel()
+        self.score_desc.setObjectName("Muted")
+        self.score_desc.setWordWrap(True)
+        sv.addWidget(self.score_title)
+        sv.addWidget(self.score_desc)
+        sh.addLayout(sv, 1)
+        self.score_card.hide()
+        v.addWidget(self.score_card)
+
         self.status = QLabel(tr("specs_loading"))
         self.status.setObjectName("Muted")
         v.addWidget(self.status)
@@ -176,6 +198,7 @@ class SpecsPage(QScrollArea):
         total = sum(int(d.get("size") or 0) for d in s.disks)
         self.t_disk.set(fb(total) if total else "—")
         self.t_disk.label.setText(tr("specs_disks_n", n=len(s.disks)))
+        self._show_score(s)
 
         c = self.c_cpu
         c.clear()
@@ -223,6 +246,21 @@ class SpecsPage(QScrollArea):
         c.row(tr("specs_edition"), str(s.os.get("name") or ""))
         c.row(tr("specs_build"), " · ".join(x for x in (str(s.os.get("version") or ""), str(s.os.get("arch") or "")) if x))
         c.row(tr("specs_boot"), str(s.os.get("boot") or ""))
+
+    def _show_score(self, s):
+        from core import pc_score
+        vram = max([g.vram or 0 for g in s.gpus] + [0])
+        threads = int(s.cpu.get("threads") or 0)
+        score = pc_score.gaming_score(vram, s.ram_total or 0, threads)
+        key, emoji = pc_score.tier(score)
+        self.score_num.setText(str(score))
+        self.score_title.setText(f"{emoji}  {tr('score_title')}: {tr('tier_' + key)}")
+        desc = tr("tier_" + key + "_d")
+        weak = pc_score.weakest(vram, s.ram_total or 0, threads)
+        if weak:
+            desc += "   ·   " + tr("score_weak_" + weak)
+        self.score_desc.setText(desc + "\n" + tr("score_note"))
+        self.score_card.show()
 
     # ------------------------------------------------------------------ actions
     def _update_gpu(self):

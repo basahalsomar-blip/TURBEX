@@ -90,6 +90,10 @@ QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}
 #ToolTitle {{ font-size: 11pt; font-weight: 800; }}
 QPushButton#IconBtn {{ padding: 0; font-size: 13pt; border-radius: 19px; }}
 #LockOverlay {{ background: {p.bg}; }}
+#ScoreCard {{ background: {acc_soft}; border: 1px solid {soft(p.accent, 0.5)}; border-radius: 16px; }}
+#ScoreNum {{ font-size: 34pt; font-weight: 900; color: {p.accent}; min-width: 90px; }}
+#TipCard {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 14px; }}
+#TipIcon {{ font-size: 22pt; }}
 QPushButton#Star {{ background: transparent; border: none; font-size: 17pt; color: rgba(255,255,255,0.55); padding: 0; }}
 QPushButton#Star[on="true"] {{ color: #fbbf24; }}
 QPushButton#Star:hover {{ color: #fde68a; }}
