@@ -1,5 +1,6 @@
 """People page ("الأشخاص"): only the owner and honor holders see it.
 
+Everyone who opens TURBEX 1.14+ checks in and shows up here with their version and last time seen.
 Owner: ban from the whole app, unban, timeout, give / remove honor. Honor: timeout and lift timeouts.
 Also the lock screen shown to a banned or timed-out person.
 """
@@ -13,6 +14,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidg
                                QMessageBox, QPushButton, QVBoxLayout, QWidget)
 
 from app.i18n import tr
+from app.version import __version__
 from core import moderation as mod
 from ui.pages.chat import avatar_icon
 
@@ -30,6 +32,18 @@ def minutes_label(m: int) -> str:
             10080: tr("pp_t_1w")}.get(m, str(m))
 
 
+def seen_text(seen: float) -> str:
+    unit, n = mod.ago(seen)
+    return tr("pp_seen_" + unit, n=n)
+
+
+def _ver(v: str):
+    try:
+        return tuple(int(x) for x in v.split("."))
+    except ValueError:
+        return ()
+
+
 class PeoplePage(QWidget):
     def __init__(self, ctl, manager, parent=None):
         super().__init__(parent)
@@ -45,33 +59,10 @@ class PeoplePage(QWidget):
         v.addWidget(t)
         v.addWidget(self.sub)
 
-        # owner sign-in (GitHub token, typed by the owner)
-        self.owner_box = QFrame()
-        self.owner_box.setObjectName("Card")
-        ov = QVBoxLayout(self.owner_box)
-        ov.setContentsMargins(18, 14, 18, 14)
-        ot = QLabel("👑  " + tr("pp_owner_title"))
-        ot.setObjectName("H2")
-        od = QLabel(tr("pp_owner_desc"))
-        od.setObjectName("Muted")
-        od.setWordWrap(True)
-        od.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
-        od.setOpenExternalLinks(True)
-        ov.addWidget(ot)
-        ov.addWidget(od)
-        row = QHBoxLayout()
-        self.token = QLineEdit()
-        self.token.setEchoMode(QLineEdit.EchoMode.Password)
-        self.token.setPlaceholderText("github_pat_…")
-        row.addWidget(self.token, 1)
-        self.token_btn = QPushButton(tr("pp_owner_btn"))
-        self.token_btn.setObjectName("Primary")
-        self.token_btn.clicked.connect(self._save_token)
-        row.addWidget(self.token_btn)
-        ov.addLayout(row)
-        v.addWidget(self.owner_box)
-
         bar = QHBoxLayout()
+        self.count = QLabel()
+        self.count.setObjectName("H2")
+        bar.addWidget(self.count)
         self.search = QLineEdit()
         self.search.setPlaceholderText(tr("pp_search"))
         self.search.textChanged.connect(self.render)
@@ -79,9 +70,6 @@ class PeoplePage(QWidget):
         ref = QPushButton("⟳  " + tr("pp_refresh"))
         ref.clicked.connect(self.mgr.refresh)
         bar.addWidget(ref)
-        self.signout = QPushButton(tr("pp_owner_out"))
-        self.signout.clicked.connect(self.mgr.forget_token)
-        bar.addWidget(self.signout)
         v.addLayout(bar)
 
         self.list = QListWidget()
@@ -112,41 +100,46 @@ class PeoplePage(QWidget):
         if toast is not None:
             toast.emit(text, kind)
 
-    def _save_token(self):
-        if self.token.text().strip():
-            self.mgr.set_token(self.token.text())
-            self.token.clear()
+    def showEvent(self, e):
+        super().showEvent(e)
+        self.mgr.refresh()
 
     def render(self, *_):
         role = self.mgr.role
-        owner = role == mod.OWNER
-        signed = bool(self.mgr.token)
-        self.owner_box.setVisible(not (owner and signed))
-        self.signout.setVisible(signed)
-        self.sub.setText(tr("pp_sub_owner") if owner else tr("pp_sub_honor") if role == mod.HONOR
+        self.sub.setText(tr("pp_sub_owner") if role == mod.OWNER else tr("pp_sub_honor") if role == mod.HONOR
                          else tr("pp_sub_none"))
-        self.hint.setText(tr("pp_hint_owner") if owner else tr("pp_hint_honor") if role == mod.HONOR else "")
+        self.hint.setText(tr("pp_hint"))
         self.list.clear()
         if role not in (mod.OWNER, mod.HONOR):
+            self.count.setText("")
             return
+        rows = self.mgr.rows
+        self.count.setText(tr("pp_count", n=len(rows)))
         q = self.search.text().strip().lower()
-        rows = [r for r in mod.people_rows(self.mgr.data) if not q or q in r["name"].lower() or q in r["id"]]
+        rows = [r for r in rows if not q or q in r["name"].lower() or q in r["id"]]
         if not rows:
             it = QListWidgetItem(tr("pp_empty"))
             it.setFlags(Qt.ItemFlag.NoItemFlags)
             self.list.addItem(it)
+        latest = _ver(__version__)
         for r in rows:
-            badge = "⭐ " if r["role"] == mod.HONOR else ""
+            badge = "👑 " if r["role"] == mod.OWNER else "⭐ " if r["role"] == mod.HONOR else ""
+            you = "  " + tr("ch_you") if r["id"] == self.mgr.my_id else ""
+            old = "  ⚠" if r["version"] and _ver(r["version"]) < latest else ""
             state = ""
             if r["state"] == "banned":
                 state = "   ⛔ " + tr("pp_banned")
             elif r["state"] == "timeout":
                 state = "   ⏱ " + tr("pp_timeout_until", t=until_text(r["until"]))
-            it = QListWidgetItem(avatar_icon(r["name"], r["id"], 30), f"{badge}{r['name']}{state}")
+            text = (f"{badge}{r['name']}{you}{state}\n"
+                    f"v{r['version'] or '?'}{old}   ·   {seen_text(r['seen'])}")
+            it = QListWidgetItem(avatar_icon(r["name"], r["id"], 30), text)
             it.setData(Qt.ItemDataRole.UserRole, r)
             it.setToolTip(f"ID: {r['id']}")
             if r["state"] in STATE_COLOR:
                 it.setForeground(QColor(STATE_COLOR[r["state"]]))
+            elif r["role"] == mod.OWNER:
+                it.setForeground(QColor("#f0b232"))
             elif r["role"] == mod.HONOR:
                 it.setForeground(QColor("#c084fc"))
             self.list.addItem(it)
@@ -160,25 +153,26 @@ class PeoplePage(QWidget):
         tid, name = r["id"], r["name"]
         act = lambda a, m=None: self.mgr.act(a, tid, m, name)
         m = QMenu(self)
-        if r["state"] == "banned":
-            if owner:
-                m.addAction("✅  " + tr("pp_unban")).triggered.connect(lambda: act("unban"))
-        else:
-            if r["state"] == "timeout":
-                m.addAction("✅  " + tr("pp_untimeout")).triggered.connect(lambda: act("untimeout"))
-            if owner or r["role"] != mod.HONOR:
+        target_staff = r["role"] in (mod.OWNER, mod.HONOR)
+        if tid != self.mgr.my_id and r["role"] != mod.OWNER and (owner or not target_staff):
+            if r["state"] == "banned":
+                if owner:
+                    m.addAction("✅  " + tr("pp_unban")).triggered.connect(lambda: act("unban"))
+            else:
+                if r["state"] == "timeout":
+                    m.addAction("✅  " + tr("pp_untimeout")).triggered.connect(lambda: act("untimeout"))
                 sub = m.addMenu("⏱  " + tr("pp_timeout"))
                 for mins in mod.TIMEOUTS:
                     sub.addAction(minutes_label(mins)).triggered.connect(lambda _=False, mm=mins: act("timeout", mm))
-            if owner:
-                m.addSeparator()
-                if r["role"] == mod.HONOR:
-                    m.addAction("⭐  " + tr("pp_unhonor")).triggered.connect(lambda: act("unhonor"))
-                else:
-                    m.addAction("⭐  " + tr("pp_honor")).triggered.connect(lambda: act("honor"))
-                m.addSeparator()
-                m.addAction("⛔  " + tr("pp_ban")).triggered.connect(lambda: self._confirm_ban(tid, name))
-        m.addSeparator()
+                if owner:
+                    m.addSeparator()
+                    if r["role"] == mod.HONOR:
+                        m.addAction("⭐  " + tr("pp_unhonor")).triggered.connect(lambda: act("unhonor"))
+                    else:
+                        m.addAction("⭐  " + tr("pp_honor")).triggered.connect(lambda: act("honor"))
+                    m.addSeparator()
+                    m.addAction("⛔  " + tr("pp_ban")).triggered.connect(lambda: self._confirm_ban(tid, name))
+            m.addSeparator()
         m.addAction("⧉  " + tr("pp_copy_id")).triggered.connect(lambda: QGuiApplication.clipboard().setText(tid))
         m.exec(self.list.mapToGlobal(pos) if pos is not None else self.list.cursor().pos())
 

@@ -1,16 +1,11 @@
-"""App-wide moderation (no networking): who is banned or timed out from TURBEX, and who holds honor.
+"""App-wide moderation (no networking): roles, ban / timeout states, and the People list.
 
-The list lives in one JSON file on GitHub (repo branch "moderation"). Every TURBEX reads it; only the owner's
-PC can write it (with the owner's own GitHub token). Honor holders send their timeouts through the owner's chat.
-
-{"version": 1, "owner": "<device id>", "honor": ["<id>"],
- "bans": {"<id>": {"name": "...", "until": -1 | <unix time>, "by": "<id>"}},
- "people": {"<id>": {"name": "...", "seen": <unix time>}}}
+The list lives in the owner's Supabase project. Every TURBEX checks in (device id + its own secret key, name,
+version) and gets back its state; owner and honor holders can list everyone and act. All rules are enforced
+by the database functions (see supabase/turbex.sql); this module only reads their answers.
 """
 from __future__ import annotations
 
-import copy
-import re
 import time
 from typing import Optional, Tuple
 
@@ -19,147 +14,67 @@ TIMEOUTS = (10, 60, 360, 1440, 10080)       # minutes: 10 min, 1 h, 6 h, 1 day, 
 OWNER, HONOR, MEMBER = "owner", "honor", "member"
 OWNER_ACTIONS = ("ban", "unban", "timeout", "untimeout", "honor", "unhonor")
 HONOR_ACTIONS = ("timeout", "untimeout")
-MAX_PEOPLE = 5000
-_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")
+STATES = ("ok", "banned", "timeout")
 
 
-class ModError(Exception):
-    def __init__(self, key: str):
-        super().__init__(key)
-        self.key = key
+def parse_checkin(res) -> Optional[dict]:
+    """Server answer -> {"state", "until", "role"}, or None when the answer is unusable."""
+    if not isinstance(res, dict) or "error" in res:
+        return None
+    state = res.get("state")
+    role = res.get("role", MEMBER)
+    try:
+        until = float(res.get("until", 0))
+    except (TypeError, ValueError):
+        return None
+    if state not in STATES:
+        return None
+    return {"state": state, "until": until, "role": role if role in (OWNER, HONOR, MEMBER) else MEMBER}
 
 
-def empty() -> dict:
-    return {"version": 1, "owner": "", "honor": [], "bans": {}, "people": {}}
-
-
-def clean(data) -> dict:
-    """Accept only well-formed data from the file (it is read from the internet)."""
-    out = empty()
-    if not isinstance(data, dict):
-        return out
-    owner = data.get("owner")
-    out["owner"] = owner if isinstance(owner, str) and _ID.fullmatch(owner) else ""
-    out["honor"] = [i for i in data.get("honor") or [] if isinstance(i, str) and _ID.fullmatch(i)][:200]
-    for k, v in (data.get("bans") or {}).items() if isinstance(data.get("bans"), dict) else []:
-        if isinstance(k, str) and _ID.fullmatch(k) and isinstance(v, dict):
-            try:
-                until = float(v.get("until", FOREVER))
-            except (TypeError, ValueError):
-                continue
-            out["bans"][k] = {"name": str(v.get("name", "?"))[:40], "until": until, "by": str(v.get("by", ""))[:64]}
-    for k, v in (data.get("people") or {}).items() if isinstance(data.get("people"), dict) else []:
-        if isinstance(k, str) and _ID.fullmatch(k) and isinstance(v, dict) and len(out["people"]) < MAX_PEOPLE:
-            try:
-                seen = float(v.get("seen", 0))
-            except (TypeError, ValueError):
-                seen = 0.0
-            out["people"][k] = {"name": str(v.get("name", "?"))[:40], "seen": seen}
-    return out
-
-
-def role(data: dict, my_id: str) -> str:
-    if my_id and data.get("owner") == my_id:
-        return OWNER
-    if my_id in data.get("honor", []):
-        return HONOR
-    return MEMBER
-
-
-def status(data: dict, my_id: str, now: Optional[float] = None) -> Tuple[str, float]:
-    """("ok", 0) | ("banned", -1) | ("timeout", until). The owner is never locked out."""
+def lock_state(status: Optional[dict], now: Optional[float] = None) -> Tuple[str, float]:
+    """("ok", 0) | ("banned", -1) | ("timeout", until). A timeout that ran out is ok again."""
     now = time.time() if now is None else now
-    if not my_id or data.get("owner") == my_id:
+    if not status or status.get("role") == OWNER:
         return "ok", 0
-    b = data.get("bans", {}).get(my_id)
-    if not b:
-        return "ok", 0
-    if b["until"] == FOREVER:
+    if status["state"] == "banned":
         return "banned", FOREVER
-    if b["until"] > now:
-        return "timeout", b["until"]
+    if status["state"] == "timeout" and status["until"] > now:
+        return "timeout", status["until"]
     return "ok", 0
 
 
-def prune(data: dict, now: Optional[float] = None) -> dict:
-    """Drop finished timeouts."""
-    now = time.time() if now is None else now
-    data["bans"] = {k: v for k, v in data["bans"].items() if v["until"] == FOREVER or v["until"] > now}
-    return data
+def allowed(role: str, action: str) -> bool:
+    return action in (OWNER_ACTIONS if role == OWNER else HONOR_ACTIONS if role == HONOR else ())
 
 
-def add_people(data: dict, people: dict, now: Optional[float] = None) -> bool:
-    """Merge {id: name} into the people list. Returns True if anything changed."""
-    now = time.time() if now is None else now
-    changed = False
-    for pid, name in people.items():
-        if not (isinstance(pid, str) and _ID.fullmatch(pid)):
-            continue
-        name = str(name or "?")[:40]
-        cur = data["people"].get(pid)
-        if cur is None and len(data["people"]) >= MAX_PEOPLE:
-            continue
-        if cur is None or cur["name"] != name or now - cur["seen"] > 3600:
-            data["people"][pid] = {"name": name, "seen": now}
-            changed = True
-    return changed
-
-
-def apply(data: dict, actor: str, action: str, target: str, minutes: Optional[int] = None,
-          name: str = "", now: Optional[float] = None) -> dict:
-    """Return a new list with the action applied, or raise ModError. actor = device id doing it."""
-    now = time.time() if now is None else now
-    data = copy.deepcopy(data)
-    who = role(data, actor)
-    allowed = OWNER_ACTIONS if who == OWNER else HONOR_ACTIONS if who == HONOR else ()
-    if action not in allowed:
-        raise ModError("pp_err_not_allowed")
-    if not (isinstance(target, str) and _ID.fullmatch(target)):
-        raise ModError("pp_err_no_person")
-    if target == data["owner"] or target == actor:
-        raise ModError("pp_err_not_owner_target")
-    if who == HONOR and target in data["honor"]:
-        raise ModError("pp_err_not_allowed")                  # honor can't time out other honor holders
-    name = (name or data["people"].get(target, {}).get("name") or
-            data["bans"].get(target, {}).get("name") or "?")[:40]
-    if action == "ban":
-        data["bans"][target] = {"name": name, "until": FOREVER, "by": actor}
-        data["honor"] = [i for i in data["honor"] if i != target]
-    elif action == "timeout":
-        if minutes not in TIMEOUTS:
-            raise ModError("pp_err_minutes")
-        if data["bans"].get(target, {}).get("until") == FOREVER:
-            raise ModError("pp_err_already_banned")
-        data["bans"][target] = {"name": name, "until": now + minutes * 60, "by": actor}
-    elif action in ("unban", "untimeout"):
-        b = data["bans"].get(target)
-        if not b:
-            raise ModError("pp_err_not_banned")
-        if who == HONOR and b["until"] == FOREVER:
-            raise ModError("pp_err_not_allowed")              # honor can lift timeouts, not bans
-        data["bans"].pop(target)
-    elif action == "honor":
-        if target not in data["honor"]:
-            data["honor"].append(target)
-    elif action == "unhonor":
-        data["honor"] = [i for i in data["honor"] if i != target]
-    return prune(data, now)
-
-
-def people_rows(data: dict, extra: Optional[dict] = None, now: Optional[float] = None) -> list:
-    """Everyone known, for the People page: dicts with id, name, role, state (ok/banned/timeout), until, seen."""
-    now = time.time() if now is None else now
-    names = {k: v["name"] for k, v in data["people"].items()}
-    names.update({k: v for k, v in (extra or {}).items() if k not in names})
-    for k, v in data["bans"].items():
-        names.setdefault(k, v["name"])
+def clean_rows(people) -> list:
+    """People list from the server -> safe rows sorted: banned, timed out, honor, then most recently seen."""
     rows = []
-    for pid, name in names.items():
-        if pid == data["owner"]:
+    for p in people if isinstance(people, list) else []:
+        if not isinstance(p, dict) or not isinstance(p.get("id"), str):
             continue
-        st, until = status(data, pid, now)
-        rows.append({"id": pid, "name": name, "role": HONOR if pid in data["honor"] else MEMBER,
-                     "state": st, "until": until, "seen": data["people"].get(pid, {}).get("seen", 0)})
+        try:
+            until, seen = float(p.get("until", 0)), float(p.get("seen", 0))
+        except (TypeError, ValueError):
+            continue
+        rows.append({"id": p["id"], "name": str(p.get("name") or "")[:40] or "TURBEX-" + p["id"][:6],
+                     "version": str(p.get("version") or "")[:20],
+                     "role": p.get("role") if p.get("role") in (OWNER, HONOR) else MEMBER,
+                     "state": p.get("state") if p.get("state") in STATES else "ok", "until": until, "seen": seen})
     order = {"banned": 0, "timeout": 1, "ok": 2}
-    rows.sort(key=lambda r: (order[r["state"]], r["role"] != HONOR, r["name"].lower()))
+    rows.sort(key=lambda r: (r["role"] != OWNER, order[r["state"]], r["role"] != HONOR, -r["seen"]))
     return rows
+
+
+def ago(seen: float, now: Optional[float] = None) -> Tuple[str, int]:
+    """("now"|"min"|"hour"|"day", n) for 'last seen'."""
+    now = time.time() if now is None else now
+    s = max(0, int(now - seen))
+    if s < 120:
+        return "now", 0
+    if s < 3600:
+        return "min", s // 60
+    if s < 86400:
+        return "hour", s // 3600
+    return "day", s // 86400
