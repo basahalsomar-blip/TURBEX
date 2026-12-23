@@ -90,6 +90,18 @@ QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}
 #ToolTitle {{ font-size: 11pt; font-weight: 800; }}
 QPushButton#IconBtn {{ padding: 0; font-size: 13pt; border-radius: 19px; }}
 #LockOverlay {{ background: {p.bg}; }}
+#Picker {{ border-radius: 20px; border: 1px solid {p.border}; background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1e1b4b, stop:0.6 #312e81, stop:1 #6d28d9); }}
+#PickerTitle {{ color: white; font-size: 17pt; font-weight: 900; background: transparent; }}
+#PickerSub {{ color: rgba(255,255,255,0.75); background: transparent; }}
+#PickerLabel {{ color: rgba(255,255,255,0.85); font-weight: 800; background: transparent; }}
+#PickChip {{ background: rgba(255,255,255,0.10); color: white; border: 1px solid rgba(255,255,255,0.22); border-radius: 15px; padding: 6px 14px; font-weight: 700; }}
+#PickChip:hover {{ background: rgba(255,255,255,0.18); }}
+#PickChip:checked {{ background: white; color: #312e81; border-color: white; }}
+#PickCard {{ background: rgba(10,10,30,0.45); border: 1px solid rgba(255,255,255,0.16); border-radius: 16px; }}
+#PickCard[first="true"] {{ border: 2px solid #fbbf24; background: rgba(10,10,30,0.6); }}
+#PickBest {{ color: #fbbf24; font-weight: 900; background: transparent; }}
+#PickName {{ color: white; font-size: 13pt; font-weight: 900; background: transparent; }}
+#PickReason {{ color: rgba(255,255,255,0.8); background: transparent; }}
 #Journey {{ background: rgba(255,255,255,0.10); color: white; border: 1px solid rgba(255,255,255,0.25); border-radius: 10px; padding: 8px 14px; font-weight: 800; }}
 #Journey:hover {{ background: rgba(255,255,255,0.18); }}
 #Journey[st="playing"] {{ background: rgba(59,130,246,0.35); border-color: #3b82f6; }}

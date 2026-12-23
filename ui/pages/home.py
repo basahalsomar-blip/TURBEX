@@ -354,6 +354,7 @@ class HomePage(QScrollArea):
         self.mission_gid = None
         self.mission.hide()
         self.v.addWidget(self.mission)
+        self._build_picker(palette_fn)
         self.free_title = None
 
         self.rows = {}
@@ -443,9 +444,161 @@ class HomePage(QScrollArea):
         super().showEvent(e)
         self._greet()
         self.refresh_mini()
+        self.refresh_picker()
         self.live.start()
         if hasattr(self, "companion_rows"):
             self.refresh_companions()     # picks up an install done while TURBEX was open
+
+    # ------------------------------------------------------------ what should I play now?
+    def _build_picker(self, palette_fn):
+        from PySide6.QtWidgets import QButtonGroup
+        from core import suggest
+        self.pick_seed = 0
+        st = getattr(self.ctl, "settings", None)
+        self.pick_time = (st.get("pick_time") if st else None) or "mid"
+        self.pick_mood = (st.get("pick_mood") if st else None) or "any"
+        if self.pick_time not in suggest.TIMES:
+            self.pick_time = "mid"
+        if self.pick_mood not in suggest.MOODS:
+            self.pick_mood = "any"
+        card = QFrame()
+        card.setObjectName("Picker")
+        v = QVBoxLayout(card)
+        v.setContentsMargins(22, 18, 22, 18)
+        v.setSpacing(12)
+        head = QHBoxLayout()
+        t = QLabel("🌙  " + tr("pk_title"))
+        t.setObjectName("PickerTitle")
+        head.addWidget(t)
+        head.addStretch(1)
+        again = QPushButton("🎲  " + tr("pk_again"))
+        again.setObjectName("Glass")
+        again.setCursor(Qt.CursorShape.PointingHandCursor)
+        again.clicked.connect(self._pick_again)
+        head.addWidget(again)
+        v.addLayout(head)
+        sub = QLabel(tr("pk_sub"))
+        sub.setObjectName("PickerSub")
+        sub.setWordWrap(True)
+        v.addWidget(sub)
+
+        def chips(label, items, cur, fn):
+            row = QHBoxLayout()
+            row.setSpacing(8)
+            lab = QLabel(label)
+            lab.setObjectName("PickerLabel")
+            lab.setMinimumWidth(90)
+            row.addWidget(lab)
+            grp = QButtonGroup(card)
+            for key, text in items:
+                b = QPushButton(text)
+                b.setObjectName("PickChip")
+                b.setCheckable(True)
+                b.setChecked(key == cur)
+                b.setCursor(Qt.CursorShape.PointingHandCursor)
+                b.clicked.connect(lambda _=False, k=key: fn(k))
+                grp.addButton(b)
+                row.addWidget(b)
+            row.addStretch(1)
+            v.addLayout(row)
+            return grp
+
+        self._pk_groups = (
+            chips(tr("pk_time"), [("short", "⚡  " + tr("pk_short")), ("mid", "⏱  " + tr("pk_mid")),
+                                  ("long", "🌙  " + tr("pk_long"))], self.pick_time, self._set_pick_time),
+            chips(tr("pk_mood"), [("continue", "🔥  " + tr("pk_continue")), ("new", "🆕  " + tr("pk_new")),
+                                  ("comfort", "😌  " + tr("pk_comfort")), ("any", "🎲  " + tr("pk_any"))],
+                  self.pick_mood, self._set_pick_mood))
+        self.pick_row = QHBoxLayout()
+        self.pick_row.setSpacing(12)
+        v.addLayout(self.pick_row)
+        self.pick_empty = QLabel(tr("pk_empty"))
+        self.pick_empty.setObjectName("PickerSub")
+        self.pick_empty.setWordWrap(True)
+        v.addWidget(self.pick_empty)
+        self.pick_palette = palette_fn
+        self.v.addWidget(card)
+
+    def _set_pick_time(self, k):
+        self.pick_time = k
+        st = getattr(self.ctl, "settings", None)
+        if st is not None:
+            st.set("pick_time", k)
+        self.refresh_picker()
+
+    def _set_pick_mood(self, k):
+        self.pick_mood = k
+        st = getattr(self.ctl, "settings", None)
+        if st is not None:
+            st.set("pick_mood", k)
+        self.refresh_picker()
+
+    def _pick_again(self):
+        self.pick_seed += 1
+        self.refresh_picker()
+
+    def refresh_picker(self):
+        if not hasattr(self, "pick_row"):
+            return
+        from core import journey, suggest
+        from ui.pages.details import CoverView
+        st = getattr(self.ctl, "settings", None)
+        try:
+            sess = self.ctl.db.sessions(since=int(datetime.datetime.now().timestamp()) - 180 * 86400)
+        except Exception:
+            sess = []
+        picks = suggest.suggest(list(self.ctl.games), sess, fun.ratings(st), journey.load(st), self.pick_time,
+                                self.pick_mood, seed=self.pick_seed)
+        while self.pick_row.count():
+            it = self.pick_row.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        self.pick_empty.setVisible(not picks)
+        for i, p in enumerate(picks):
+            g = p["game"]
+            box = QFrame()
+            box.setObjectName("PickCard")
+            box.setProperty("first", "true" if i == 0 else "false")
+            h = QHBoxLayout(box)
+            h.setContentsMargins(12, 12, 14, 12)
+            h.setSpacing(12)
+            cv = CoverView(self.pick_palette, 74)
+            cv.set(g.cover_path, g.title)
+            h.addWidget(cv, 0, Qt.AlignmentFlag.AlignTop)
+            col = QVBoxLayout()
+            col.setSpacing(4)
+            if i == 0:
+                best = QLabel("✨  " + tr("pk_best"))
+                best.setObjectName("PickBest")
+                col.addWidget(best)
+            name = QLabel(g.title)
+            name.setObjectName("PickName")
+            name.setWordWrap(True)
+            col.addWidget(name)
+            for key, fmt in p["reasons"] or [("rs_try", {})]:
+                r = QLabel("•  " + tr(key, **fmt))
+                r.setObjectName("PickReason")
+                r.setWordWrap(True)
+                col.addWidget(r)
+            col.addStretch(1)
+            btns = QHBoxLayout()
+            play = QPushButton("▶  " + tr("play"))
+            play.setObjectName("Primary")
+            play.clicked.connect(lambda _=False, gid=g.id: self.ctl.play(gid, self))
+            info = QPushButton("ⓘ")
+            info.setObjectName("Ghost")
+            info.setFixedWidth(36)
+            info.setToolTip(tr("pk_details"))
+            info.clicked.connect(lambda _=False, gid=g.id: self.open_game.emit(gid))
+            for b in (play, info):
+                b.setCursor(Qt.CursorShape.PointingHandCursor)
+                btns.addWidget(b)
+            btns.addStretch(1)
+            col.addLayout(btns)
+            h.addLayout(col, 1)
+            self.pick_row.addWidget(box, 1)
+        for _ in range(3 - len(picks)) if picks else ():
+            self.pick_row.addStretch(1)
 
     def refresh_mini(self):
         from core import wishlist
@@ -550,6 +703,7 @@ class HomePage(QScrollArea):
     def refresh(self):
         games = self.ctl.games
         self._greet()
+        self.refresh_picker()
         lang = language()
         self.t_total.set(str(len(games)))
         self.t_inst.set(str(sum(1 for g in games if g.installed)))
