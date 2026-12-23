@@ -148,3 +148,18 @@ def test_weekly_challenges():
     assert got["marathon"] == (1, 1) and got["comeback"] == (1, 1) and got["weekend"] == (2, 2)
     for k, _ in fun.CHALLENGES:
         assert "wc_" + k in S and "wc_" + k + "_d" in S
+
+
+def test_game_facts_and_podium():
+    d1, d2 = TODAY - dt.timedelta(days=3), TODAY
+    sessions = [sess(d1, dur=600, gid=1), sess(d2, dur=1800, gid=1), sess(d2, dur=9000, gid=2),
+                sess(d2, dur=0, gid=3), sess(d1, dur=60, gid=4)]
+    f = fun.game_facts(sessions, 1)
+    assert f["count"] == 2 and f["total"] == 2400 and f["avg"] == 1200 and f["longest"] == 1800
+    assert f["first"] == d1 and f["last"] == d2 and f["rank"] == 2 and f["of"] == 3
+    assert fun.game_facts(sessions, 3)["count"] == 0                      # zero-length sessions don't count
+    assert fun.podium(sessions) == [(2, 9000), (1, 2400), (4, 60)]
+    assert fun.podium([]) == []
+    for k in ("gf_rank", "gf_sessions", "gf_avg", "gf_longest", "gf_first", "podium_title",
+              "mini_challenges", "mini_free", "mini_wishlist", "mini_ch_val", "mini_wish_val"):
+        assert k in S

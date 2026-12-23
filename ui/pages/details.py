@@ -261,6 +261,25 @@ class DetailsPage(QScrollArea):
         self.sess.addWidget(h)
         all_sessions = self.ctl.db.sessions(game_id=game_id)
         sessions = all_sessions[:8]
+        facts = fun.game_facts(self.ctl.db.sessions(), game_id)
+        if facts["count"]:
+            medal = {1: "🥇", 2: "🥈", 3: "🥉"}.get(facts["rank"], "🏅")
+            chips = (
+                (medal, tr("gf_rank", r=facts["rank"], n=facts["of"])),
+                ("🎮", tr("gf_sessions", n=facts["count"])),
+                ("⏱", tr("gf_avg", t=fmt_duration(facts["avg"], lang))),
+                ("🏃", tr("gf_longest", t=fmt_duration(facts["longest"], lang))),
+                ("📅", tr("gf_first", d=facts["first"].strftime("%Y-%m-%d"))),
+            )
+            fl = QGridLayout()
+            fl.setSpacing(8)
+            for i, (ic, txt) in enumerate(chips):
+                c = QLabel(f"{ic}  {txt}")
+                c.setObjectName("FactChip")
+                fl.addWidget(c, i // 2, i % 2)
+            fw = QWidget()
+            fw.setLayout(fl)
+            self.sess.addWidget(fw)
         if any(s.get("duration_s") for s in all_sessions):
             from ui.pages.stats import BarChart
             chart = BarChart(self.palette_fn)

@@ -90,6 +90,17 @@ QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}
 #ToolTitle {{ font-size: 11pt; font-weight: 800; }}
 QPushButton#IconBtn {{ padding: 0; font-size: 13pt; border-radius: 19px; }}
 #LockOverlay {{ background: {p.bg}; }}
+QPushButton#MiniCard {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 14px; min-height: 64px; text-align: left; }}
+QPushButton#MiniCard:hover {{ border: 1px solid {p.accent}; background: {acc_soft}; }}
+#MiniIcon {{ font-size: 20pt; background: transparent; }}
+#MiniTitle {{ font-size: 8.5pt; font-weight: 700; color: {p.muted}; background: transparent; }}
+#MiniValue {{ font-size: 10.5pt; font-weight: 800; color: {p.text}; background: transparent; }}
+#FactChip {{ background: {p.surface2}; border-radius: 9px; padding: 6px 10px; font-size: 9pt; }}
+#PodiumBox {{ background: {p.surface2}; border-radius: 14px; }}
+#PodiumBox[place="1"] {{ background: {_mix(p.surface2, "#f5c542", 0.18)}; border: 1px solid {_mix(p.surface2, "#f5c542", 0.55)}; }}
+#PodiumBox[place="2"] {{ background: {_mix(p.surface2, "#c0c6d4", 0.12)}; }}
+#PodiumBox[place="3"] {{ background: {_mix(p.surface2, "#cd7f32", 0.14)}; }}
+#PodiumMedal {{ font-size: 26pt; background: transparent; }}
 #FreeCard {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 16px; }}
 #FreePic {{ background: {p.surface2}; border-top-left-radius: 16px; border-top-right-radius: 16px; font-size: 40pt; }}
 #FreeBadge {{ font-weight: 800; color: {p.muted}; background: transparent; }}

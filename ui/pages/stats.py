@@ -185,6 +185,17 @@ class StatsPage(QScrollArea):
         al.addLayout(self.ach_grid)
         v.addWidget(acard)
 
+        # podium: your 3 most played games
+        pcard = QFrame()
+        pcard.setObjectName("Card")
+        pcl = QVBoxLayout(pcard)
+        pcl.setContentsMargins(20, 16, 20, 16)
+        pcl.addWidget(h_label("🏆  " + tr("podium_title")))
+        self.podium = QHBoxLayout()
+        self.podium.setSpacing(12)
+        pcl.addLayout(self.podium)
+        v.addWidget(pcard)
+
         # activity calendar + when you play
         arow = QHBoxLayout()
         arow.setSpacing(16)
@@ -313,10 +324,44 @@ class StatsPage(QScrollArea):
         self.calendar.set_data(weeks)
         played = sum(1 for w in weeks for _, s in w if s > 0)
         self.act_days.setText(tr("activity_days", n=played))
+        self._fill_podium(sess)
         hours = fun.hour_buckets(sess)
         self.hours.set_data([(str(h) if h % 3 == 0 else "", v) for h, v in enumerate(hours)])
         fav = fun.favorite_time(hours)
         self.fav_time.setText(tr("fav_time_" + fav) if fav else tr("no_sessions"))
+
+    def _fill_podium(self, sess):
+        while self.podium.count():
+            it = self.podium.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        top = fun.podium(sess, 3)
+        if not top:
+            e = QLabel(tr("no_sessions"))
+            e.setObjectName("Muted")
+            self.podium.addWidget(e)
+            return
+        # 2nd | 1st | 3rd, the winner in the middle and tallest
+        order = [1, 0, 2] if len(top) == 3 else list(range(len(top)))
+        for i in order:
+            gid, secs = top[i]
+            g = self.ctl.game(gid) if hasattr(self.ctl, "game") else None
+            box = QFrame()
+            box.setObjectName("PodiumBox")
+            box.setProperty("place", str(i + 1))
+            bl = QVBoxLayout(box)
+            bl.setContentsMargins(12, 14 if i else 8, 12, 14)
+            bl.setSpacing(4)
+            bl.addStretch(1)
+            for txt, name in ((("🥇", "🥈", "🥉")[i], "PodiumMedal"), (g.title if g else "—", "H2"),
+                              (stats.fmt_duration(secs, language()), "Muted")):
+                lab = QLabel(txt)
+                lab.setObjectName(name)
+                lab.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                lab.setWordWrap(True)
+                bl.addWidget(lab)
+            box.setMinimumHeight((170, 140, 120)[i])
+            self.podium.addWidget(box, 1, Qt.AlignmentFlag.AlignBottom)
 
     def refresh_badges(self):
         try:

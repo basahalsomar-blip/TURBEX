@@ -281,6 +281,43 @@ class HomePage(QScrollArea):
         tw.addLayout(tr_row)
         self.v.addLayout(tw)
 
+        # mini cards: weekly challenges, free game of the week, wishlist (each opens its page)
+        mini = QHBoxLayout()
+        mini.setSpacing(12)
+        self.mini = {}
+        for key, icon in (("challenges", "🎯"), ("free", "🎁"), ("wishlist", "📝")):
+            b = QPushButton()
+            b.setObjectName("MiniCard")
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _=False, k=key: self.go.emit(k))
+            bl = QHBoxLayout(b)
+            bl.setContentsMargins(14, 10, 14, 10)
+            bl.setSpacing(12)
+            ic = QLabel(icon)
+            ic.setObjectName("MiniIcon")
+            bl.addWidget(ic)
+            col = QVBoxLayout()
+            col.setSpacing(2)
+            t = QLabel(tr("mini_" + key))
+            t.setObjectName("MiniTitle")
+            val = QLabel("…")
+            val.setObjectName("MiniValue")
+            val.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+            bar = QProgressBar()
+            bar.setObjectName("ChBar")
+            bar.setTextVisible(False)
+            bar.setFixedHeight(5)
+            bar.setVisible(key == "challenges")
+            for w in (t, val, bar):
+                w.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+                col.addWidget(w)
+            ic.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+            bl.addLayout(col, 1)
+            mini.addWidget(b)
+            self.mini[key] = (val, bar)
+        self.v.addLayout(mini)
+        self.free_title = None
+
         self.rows = {}
         for key, title, sort, status in (("recent", "recently_played", "last", ""),
                                          ("most", "most_played", "playtime", ""),
@@ -367,9 +404,41 @@ class HomePage(QScrollArea):
     def showEvent(self, e):
         super().showEvent(e)
         self._greet()
+        self.refresh_mini()
         self.live.start()
         if hasattr(self, "companion_rows"):
             self.refresh_companions()     # picks up an install done while TURBEX was open
+
+    def refresh_mini(self):
+        from core import wishlist
+        try:
+            sess = self.ctl.db.sessions()
+        except Exception:
+            sess = []
+        ch = fun.challenges(sess)
+        done = sum(1 for _, a, t in ch if a >= t)
+        val, bar = self.mini["challenges"]
+        val.setText(tr("mini_ch_val", done=done, n=len(ch)))
+        bar.setRange(0, len(ch))
+        bar.setValue(done)
+        items = wishlist.load(self.ctl.settings)
+        left = sum(1 for i in items if not i["done"])
+        self.mini["wishlist"][0].setText(tr("mini_wish_val", n=left) if items else tr("mini_wish_empty"))
+        if self.free_title is None:
+            self.free_title = ""
+            self.mini["free"][0].setText(tr("fg_loading"))
+            from PySide6.QtCore import QThreadPool
+            from core import media
+            from ui.controller import Worker
+            w = Worker(media.fetch_free_games, language())
+            w.s.done.connect(self._free_loaded)
+            w.s.failed.connect(lambda _m: self.mini["free"][0].setText(tr("mini_free_tap")))
+            QThreadPool.globalInstance().start(w)
+
+    def _free_loaded(self, games):
+        now = [g["title"] for g in games if g["state"] == "now"]
+        self.free_title = " · ".join(now)
+        self.mini["free"][0].setText(self.free_title or tr("fg_none"))
 
     def hideEvent(self, e):
         super().hideEvent(e)

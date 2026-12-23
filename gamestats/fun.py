@@ -247,3 +247,34 @@ def challenges(sessions: list, today: Optional[dt.date] = None) -> list:
         "weekend": len({_day(s["started_at"]).weekday() for s in week} & {4, 5}),   # Friday, Saturday
     }
     return [(k, min(value[k], t), t) for k, t in CHALLENGES]
+
+
+# ---------------------------------------------------------------------------------------- per-game numbers
+def game_facts(sessions: list, game_id: int) -> dict:
+    """Numbers for one game from TURBEX sessions: count, total, average, longest, first and last day,
+    and its rank among all your games by tracked time (0 when never played)."""
+    totals = {}
+    for s in sessions:
+        d = s.get("duration_s") or 0
+        if d > 0:
+            totals[s.get("game_id")] = totals.get(s.get("game_id"), 0) + d
+    mine = [s for s in sessions if s.get("game_id") == game_id and (s.get("duration_s") or 0) > 0]
+    if not mine:
+        return {"count": 0, "total": 0, "avg": 0, "longest": 0, "first": None, "last": None, "rank": 0,
+                "of": len(totals)}
+    order = sorted(totals, key=lambda g: totals[g], reverse=True)
+    total = sum(s["duration_s"] for s in mine)
+    return {"count": len(mine), "total": total, "avg": total // len(mine),
+            "longest": max(s["duration_s"] for s in mine),
+            "first": _day(min(s["started_at"] for s in mine)), "last": _day(max(s["started_at"] for s in mine)),
+            "rank": order.index(game_id) + 1, "of": len(totals)}
+
+
+def podium(sessions: list, n: int = 3) -> list:
+    """[(game_id, seconds)] most played first."""
+    totals = {}
+    for s in sessions:
+        d = s.get("duration_s") or 0
+        if d > 0:
+            totals[s.get("game_id")] = totals.get(s.get("game_id"), 0) + d
+    return sorted(totals.items(), key=lambda kv: kv[1], reverse=True)[:n]
