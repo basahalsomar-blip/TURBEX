@@ -86,6 +86,7 @@ class AppController(QObject):
     update_found = Signal(object, bool)   # core.updater.Release, manual check
     update_status = Signal(str, str)      # message, kind
     update_progress = Signal(int)         # percent
+    session_finished = Signal(int, object)  # game id, seconds played
     _db_changed = Signal(str)
     _session_end = Signal(int, object)
     _session_start = Signal(int)
@@ -257,6 +258,7 @@ class AppController(QObject):
     def _on_session_end(self, game_id: int, duration):
         self.running_changed.emit(game_id, False)
         self.reload()
+        self.session_finished.emit(game_id, duration)
         g = self.game(game_id)
         if duration and g and self.settings.get("notify_session_end"):
             from app.i18n import language

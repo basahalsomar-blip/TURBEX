@@ -348,6 +348,7 @@ class MainWindow(QMainWindow):
         ctl.window_action.connect(self._window_action)
         ctl.running_changed.connect(lambda *_: self._update_tray_menu())
         ctl.running_changed.connect(self._journey_launch)
+        ctl.session_finished.connect(self._ask_diary)
         ctl.update_found.connect(self._update_found)
         self._update_dlg = None
 
@@ -523,6 +524,15 @@ class MainWindow(QMainWindow):
                 checked.setChecked(False)
                 self.nav.setExclusive(True)
         self._nav(idx)
+
+    def _ask_diary(self, gid, duration):
+        """After a session of 10 min or more: “how was it?” in the screen corner."""
+        if "PYTEST_CURRENT_TEST" in os.environ:
+            return
+        from ui.diary import ask
+        self._diary_prompt = ask(self.ctl, gid, duration)
+        if self._diary_prompt is not None:
+            self._diary_prompt.saved.connect(lambda g: self.details.game_id == g and self.details.show_game(g))
 
     def _journey_launch(self, gid, on):
         """Starting a game you wanted to play moves it to Playing in your game journey."""

@@ -90,6 +90,30 @@ QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}
 #ToolTitle {{ font-size: 11pt; font-weight: 800; }}
 QPushButton#IconBtn {{ padding: 0; font-size: 13pt; border-radius: 19px; }}
 #LockOverlay {{ background: {p.bg}; }}
+#DiaryCard {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1f2937, stop:1 #4c1d95); border: 1px solid rgba(255,255,255,0.2); border-radius: 18px; }}
+#DiaryTitle {{ color: white; font-size: 14pt; font-weight: 900; background: transparent; }}
+#DiarySub {{ color: rgba(255,255,255,0.8); background: transparent; }}
+#DiaryX {{ background: transparent; color: {p.muted}; border: none; border-radius: 13px; font-weight: 900; }}
+#DiaryX:hover {{ background: rgba(229,72,77,0.25); color: #e5484d; }}
+#DiaryMood {{ background: rgba(255,255,255,0.10); color: white; border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 8px 4px; font-size: 11pt; font-weight: 800; min-height: 54px; }}
+#DiaryMood:hover {{ background: rgba(255,255,255,0.2); }}
+#DiaryMood:checked {{ background: white; color: #4c1d95; }}
+#DiaryNote {{ background: rgba(0,0,0,0.3); color: white; border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; padding: 8px; }}
+#DiaryRow {{ background: {p.surface2}; border-radius: 10px; border-left: 4px solid {p.accent}; }}
+#DiaryRow[mood="love"] {{ border-left: 4px solid #ec4899; }}
+#DiaryRow[mood="good"] {{ border-left: 4px solid #22c55e; }}
+#DiaryRow[mood="meh"] {{ border-left: 4px solid #a3a3a3; }}
+#DiaryRow[mood="rage"] {{ border-left: 4px solid #ef4444; }}
+#DiaryIcon {{ font-size: 20pt; background: transparent; }}
+#DiaryText {{ background: transparent; }}
+#DiaryMoodBox {{ background: {p.surface2}; border: 1px solid {p.border}; border-radius: 14px; }}
+#DiaryMoodBox[mood="love"] {{ border-top: 3px solid #ec4899; }}
+#DiaryMoodBox[mood="good"] {{ border-top: 3px solid #22c55e; }}
+#DiaryMoodBox[mood="meh"] {{ border-top: 3px solid #a3a3a3; }}
+#DiaryMoodBox[mood="rage"] {{ border-top: 3px solid #ef4444; }}
+#DiaryBig {{ font-size: 24pt; background: transparent; }}
+#DiaryFacts {{ font-weight: 700; background: transparent; }}
+#DiaryQuote {{ color: {p.muted}; font-style: italic; background: transparent; }}
 #Picker {{ border-radius: 20px; border: 1px solid {p.border}; background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1e1b4b, stop:0.6 #312e81, stop:1 #6d28d9); }}
 #PickerTitle {{ color: white; font-size: 17pt; font-weight: 900; background: transparent; }}
 #PickerSub {{ color: rgba(255,255,255,0.75); background: transparent; }}

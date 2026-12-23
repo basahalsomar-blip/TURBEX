@@ -161,6 +161,10 @@ class SettingsPage(QScrollArea):
         # notifications ---------------------------------------------------------
         n = Section(tr("s_notifications"))
         n.add(self._check("notify_session_end"))
+        dy = QCheckBox(tr("dy_setting"))
+        dy.setChecked((self.s.get("diary_prompt") or "on") != "off")
+        dy.toggled.connect(lambda on: self.s.set("diary_prompt", "on" if on else "off"))
+        n.add(dy)
         n.add(self._check("notify_scan_done"))
         v.addWidget(n)
 

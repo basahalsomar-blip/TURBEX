@@ -247,6 +247,24 @@ class StatsPage(QScrollArea):
         self.jr_empty.setWordWrap(True)
         jl.addWidget(self.jr_empty)
         v.addWidget(jcard)
+        # play diary moods
+        self.dy_card = QFrame()
+        self.dy_card.setObjectName("Card")
+        dyl = QVBoxLayout(self.dy_card)
+        dyl.setContentsMargins(20, 16, 20, 16)
+        dyl.setSpacing(10)
+        dyl.addWidget(h_label("📔  " + tr("dy_stats")))
+        self.dy_moods = QHBoxLayout()
+        self.dy_moods.setSpacing(10)
+        dyl.addLayout(self.dy_moods)
+        self.dy_facts = QLabel()
+        self.dy_facts.setObjectName("DiaryFacts")
+        self.dy_facts.setWordWrap(True)
+        dyl.addWidget(self.dy_facts)
+        self.dy_latest = QVBoxLayout()
+        self.dy_latest.setSpacing(4)
+        dyl.addLayout(self.dy_latest)
+        v.addWidget(self.dy_card)
 
         # last 12 months
         mcard = QFrame()
@@ -384,6 +402,48 @@ class StatsPage(QScrollArea):
         self.refresh_badges()
         self.refresh_activity()
 
+    def _fill_diary(self):
+        from core import diary
+        s = diary.summary(getattr(self.ctl, "settings", None), list(self.ctl.games))
+        for lay in (self.dy_moods, self.dy_latest):
+            while lay.count():
+                it = lay.takeAt(0)
+                if it.widget():
+                    it.widget().deleteLater()
+        if not s["total"]:
+            self.dy_facts.setText(tr("dy_stats_empty"))
+            return
+        for m in diary.MOODS:
+            n = s["counts"][m]
+            box = QFrame()
+            box.setObjectName("DiaryMoodBox")
+            box.setProperty("mood", m)
+            bl = QVBoxLayout(box)
+            bl.setContentsMargins(12, 10, 12, 10)
+            bl.setSpacing(2)
+            for txt, name in ((diary.ICONS[m], "DiaryBig"), (str(n), "H2"),
+                              (f"{tr('dy_' + m)} · {round(100 * n / s['total'])}%", "Small")):
+                lab = QLabel(txt)
+                lab.setObjectName(name)
+                lab.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                bl.addWidget(lab)
+            self.dy_moods.addWidget(box, 1)
+        facts = []
+        if s["happiest"]:
+            facts.append("😍  " + tr("dy_happiest", game=s["happiest"][0], p=s["happiest"][1]))
+        if s["rage"]:
+            facts.append("😤  " + tr("dy_rage", game=s["rage"][0], n=s["rage"][1]))
+        if s["good_run"] >= 2:
+            facts.append("🔥  " + tr("dy_run", n=s["good_run"]))
+        self.dy_facts.setText("\n".join(facts))
+        for title, e in s["latest"]:
+            if not e["note"]:
+                continue
+            lab = QLabel(f"{diary.ICONS[e['mood']]}  {title}: “{e['note']}”")
+            lab.setObjectName("DiaryQuote")
+            lab.setWordWrap(True)
+            self.dy_latest.addWidget(lab)
+
     def _fill_journey(self):
         from core import journey
         b = journey.board(getattr(self.ctl, "settings", None), list(self.ctl.games))
@@ -436,6 +496,7 @@ class StatsPage(QScrollArea):
         self.act_days.setText(tr("activity_days", n=played))
         self._fill_podium(sess)
         self._fill_journey()
+        self._fill_diary()
         self._fill_wrapped(sess)
         ms = fun.last_months(sess, 12)
         self.months.set_data([(tr("month_" + str(m)) if language() == "ar" else tr("month_" + str(m))[:3], secs)

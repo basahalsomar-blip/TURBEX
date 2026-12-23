@@ -166,6 +166,27 @@ class DetailsPage(QScrollArea):
         self.sess.setContentsMargins(22, 18, 22, 18)
         cards.addWidget(self.sess_card, 2)
         v.addLayout(cards)
+        # play diary
+        self.diary_card = QFrame()
+        self.diary_card.setObjectName("Card")
+        dl = QVBoxLayout(self.diary_card)
+        dl.setContentsMargins(22, 16, 22, 16)
+        dl.setSpacing(8)
+        dh = QHBoxLayout()
+        self.diary_head = QLabel()
+        self.diary_head.setObjectName("H2")
+        dh.addWidget(self.diary_head)
+        dh.addStretch(1)
+        add = QPushButton("＋  " + tr("dy_add"))
+        add.setObjectName("Ghost")
+        add.setCursor(Qt.CursorShape.PointingHandCursor)
+        add.clicked.connect(self._diary_add)
+        dh.addWidget(add)
+        dl.addLayout(dh)
+        self.diary_rows = QVBoxLayout()
+        self.diary_rows.setSpacing(6)
+        dl.addLayout(self.diary_rows)
+        v.addWidget(self.diary_card)
         self.notes = QLabel()
         self.notes.setWordWrap(True)
         self.notes.setObjectName("Muted")
@@ -226,6 +247,7 @@ class DetailsPage(QScrollArea):
         self.fav.setText("★" if g.favorite else "☆")
         self._show_rating()
         self._show_journey()
+        self._show_diary()
         self.store.setVisible(self.ctl.has_store(g))
         self.uninstall.setVisible(g.installed and self.ctl.uninstall_supported(g))
         self._update_play()
@@ -339,6 +361,70 @@ class DetailsPage(QScrollArea):
         self.notes.setText("📝  " + g.notes if g.notes else "")
         self.notes.setVisible(bool(g.notes))
         self.verticalScrollBar().setValue(0)
+
+    def _show_diary(self):
+        from core import diary
+        settings = getattr(self.ctl, "settings", None)
+        entries = diary.for_game(settings, self.game_id, 12)
+        mood = diary.game_mood(entries)
+        self.diary_head.setText("📔  " + tr("dy_title") + (f"   ·   {tr('dy_avg')} {mood}" if mood else ""))
+        while self.diary_rows.count():
+            it = self.diary_rows.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        if not entries:
+            e = QLabel(tr("dy_empty"))
+            e.setObjectName("Muted")
+            e.setWordWrap(True)
+            self.diary_rows.addWidget(e)
+            return
+        lang = language()
+        for en in entries:
+            row = QFrame()
+            row.setObjectName("DiaryRow")
+            row.setProperty("mood", en["mood"])
+            h = QHBoxLayout(row)
+            h.setContentsMargins(12, 8, 8, 8)
+            h.setSpacing(10)
+            ic = QLabel(diary.ICONS[en["mood"]])
+            ic.setObjectName("DiaryIcon")
+            h.addWidget(ic)
+            col = QVBoxLayout()
+            col.setSpacing(2)
+            meta = relative_time(en["ts"]) if en["ts"] else ""
+            if en["duration"]:
+                meta += f"  ·  {fmt_duration(en['duration'], lang)}"
+            m = QLabel(f"{tr('dy_' + en['mood'])}  ·  {meta}")
+            m.setObjectName("Small")
+            col.addWidget(m)
+            if en["note"]:
+                n = QLabel(en["note"])
+                n.setWordWrap(True)
+                n.setObjectName("DiaryText")
+                col.addWidget(n)
+            h.addLayout(col, 1)
+            x = QPushButton("✕")
+            x.setObjectName("DiaryX")
+            x.setFixedSize(26, 26)
+            x.setToolTip(tr("dy_delete"))
+            x.setCursor(Qt.CursorShape.PointingHandCursor)
+            x.clicked.connect(lambda _=False, ts=en["ts"]: self._diary_delete(ts))
+            h.addWidget(x, 0, Qt.AlignmentFlag.AlignTop)
+            self.diary_rows.addWidget(row)
+
+    def _diary_add(self):
+        from ui.diary import SessionPrompt
+        g = self.ctl.game(self.game_id)
+        if g is None:
+            return
+        self._prompt = SessionPrompt(self.ctl, g.id, g.title, 0)
+        self._prompt.saved.connect(lambda _g: self._show_diary())
+        self._prompt.show_corner()
+
+    def _diary_delete(self, ts):
+        from core import diary
+        diary.remove(getattr(self.ctl, "settings", None), self.game_id, ts)
+        self._show_diary()
 
     def _show_journey(self):
         from core import journey
