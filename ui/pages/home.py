@@ -393,6 +393,11 @@ class HomePage(QScrollArea):
                 sub += "   ·   🔥 " + tr("streak_days", n=days)
             if today:
                 sub += "   ·   ⏱ " + tr("today_played", t=fmt_duration(today, language()))
+            this_w, last_w = fun.week_compare(sess)
+            if this_w and last_w:
+                pct = round((this_w - last_w) * 100 / last_w)
+                if pct:
+                    sub += "   ·   " + (("📈 " + tr("week_up", p=pct)) if pct > 0 else ("📉 " + tr("week_down", p=-pct)))
         self.greet_sub.setText(sub)
 
     def _tick(self):

@@ -89,3 +89,35 @@ def test_game_days():
     assert len(d) == 14 and d[-1] == (TODAY, 660) and sum(v for _, v in d) == 660
     for k in ("sort_rating", "rate_none", "rate_5", "notes_q", "last_14_days"):
         assert k in S
+
+
+def test_calendar_hours_and_weeks():
+    weeks = fun.calendar([sess(TODAY, dur=4000), sess(TODAY - dt.timedelta(days=1), dur=100)], 16, TODAY)
+    assert len(weeks) == 16 and all(len(w) == 7 for w in weeks)
+    days = [d for w in weeks for d in w]
+    assert days[0][0].weekday() == 6                                   # columns start on Sunday
+    assert dict(days)[TODAY] == 4000 and dict(days)[TODAY - dt.timedelta(days=1)] == 100
+    assert all(v == -1 for d, v in days if d > TODAY)                  # future days are blank
+    assert [fun.level(s) for s in (0, 60, 2000, 5000, 20000)] == [0, 1, 2, 3, 4]
+    hours = fun.hour_buckets([sess(TODAY, hour=23, dur=100), sess(TODAY, hour=2, dur=50), sess(TODAY, hour=9, dur=0)])
+    assert hours[23] == 100 and hours[2] == 50 and sum(hours) == 150
+    assert fun.favorite_time(hours) == "night" and fun.favorite_time([0] * 24) == ""
+    w = fun.week_compare([sess(TODAY, dur=300), sess(TODAY - dt.timedelta(days=8), dur=100),
+                          sess(TODAY - dt.timedelta(days=30), dur=999)], TODAY)
+    assert w == (300, 100)
+    for k in ("activity", "activity_days", "when_play", "fav_time_night", "week_up", "week_down", "no_play"):
+        assert k in S
+
+
+def test_activity_calendar_widget():
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from themes.theme import make_palette
+    from ui.pages.stats import ActivityCalendar
+    pal = make_palette("dark", "")
+    cal = ActivityCalendar(lambda: pal)
+    cal.set_data(fun.calendar([sess(TODAY)], 4, TODAY))
+    cal.resize(200, 140)
+    cal.grab()                                                          # paints without errors
+    assert cal._cell_at(cal._origin() + 2, 2) is not None
+    cal.deleteLater()

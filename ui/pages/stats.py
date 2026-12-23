@@ -6,7 +6,7 @@ import datetime as dt
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath
 from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QHeaderView, QLabel, QPushButton, QScrollArea,
-                               QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+                               QTableWidget, QTableWidgetItem, QToolTip, QVBoxLayout, QWidget)
 
 from app.i18n import is_rtl, language, relative_time, tr
 from gamestats import fun, stats
@@ -79,6 +79,68 @@ class BarChart(QWidget):
                            stats.fmt_duration(secs, language()))
 
 
+class ActivityCalendar(QWidget):
+    """GitHub-style grid: one square per day for the last weeks, brighter = more play."""
+    CELL, GAP = 15, 4
+
+    def __init__(self, palette_fn):
+        super().__init__()
+        self.palette_fn = palette_fn
+        self.weeks = []
+        self.setMouseTracking(True)
+        self.setMinimumHeight(7 * (self.CELL + self.GAP) + 4)
+
+    def set_data(self, weeks):
+        self.weeks = weeks
+        step = self.CELL + self.GAP
+        self.setMinimumWidth(len(weeks) * step)
+        self.update()
+
+    def _origin(self):
+        step = self.CELL + self.GAP
+        return max(0, (self.width() - len(self.weeks) * step) / 2)
+
+    def _cell_at(self, x, y):
+        step = self.CELL + self.GAP
+        w = int((x - self._origin()) // step)
+        if is_rtl():
+            w = len(self.weeks) - 1 - w
+        d = int(y // step)
+        if 0 <= w < len(self.weeks) and 0 <= d < 7:
+            return self.weeks[w][d]
+        return None
+
+    def mouseMoveEvent(self, e):
+        c = self._cell_at(e.position().x(), e.position().y())
+        if c and c[1] >= 0:
+            secs = c[1]
+            txt = c[0].strftime("%Y-%m-%d") + "  ·  " + (stats.fmt_duration(secs, language()) if secs else tr("no_play"))
+            QToolTip.showText(e.globalPosition().toPoint(), txt, self)
+        else:
+            QToolTip.hideText()
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pal = self.palette_fn()
+        step = self.CELL + self.GAP
+        ox = self._origin()
+        for wi, week in enumerate(self.weeks):
+            col = (len(self.weeks) - 1 - wi) if is_rtl() else wi
+            for di, (_d, secs) in enumerate(week):
+                if secs < 0:
+                    continue
+                lv = fun.level(secs)
+                c = pal.qc("accent")
+                if lv == 0:
+                    c = pal.qc("border")
+                else:
+                    c.setAlpha((70, 120, 185, 255)[lv - 1])
+                path = QPainterPath()
+                path.addRoundedRect(QRectF(ox + col * step, di * step, self.CELL, self.CELL), 4, 4)
+                p.fillPath(path, c)
+
+
 class StatsPage(QScrollArea):
     def __init__(self, ctl, palette_fn, parent=None):
         super().__init__(parent)
@@ -122,6 +184,40 @@ class StatsPage(QScrollArea):
         self.ach_grid.setSpacing(10)
         al.addLayout(self.ach_grid)
         v.addWidget(acard)
+
+        # activity calendar + when you play
+        arow = QHBoxLayout()
+        arow.setSpacing(16)
+        ccard = QFrame()
+        ccard.setObjectName("Card")
+        ccl = QVBoxLayout(ccard)
+        ccl.setContentsMargins(20, 16, 20, 16)
+        chead = QHBoxLayout()
+        chead.addWidget(h_label("📅  " + tr("activity")))
+        chead.addStretch(1)
+        self.act_days = QLabel()
+        self.act_days.setObjectName("Muted")
+        chead.addWidget(self.act_days)
+        ccl.addLayout(chead)
+        self.calendar = ActivityCalendar(palette_fn)
+        ccl.addWidget(self.calendar)
+        legend = QLabel(tr("activity_legend"))
+        legend.setObjectName("Small")
+        ccl.addWidget(legend)
+        arow.addWidget(ccard, 3)
+        hcard = QFrame()
+        hcard.setObjectName("Card")
+        hcl = QVBoxLayout(hcard)
+        hcl.setContentsMargins(20, 16, 20, 16)
+        hcl.addWidget(h_label("🕒  " + tr("when_play")))
+        self.fav_time = QLabel()
+        self.fav_time.setObjectName("Muted")
+        hcl.addWidget(self.fav_time)
+        self.hours = BarChart(palette_fn)
+        self.hours.setMinimumHeight(160)
+        hcl.addWidget(self.hours)
+        arow.addWidget(hcard, 2)
+        v.addLayout(arow)
 
         card = QFrame()
         card.setObjectName("Card")
@@ -206,6 +302,21 @@ class StatsPage(QScrollArea):
         self.table.setVisible(bool(rows))
         self.empty.setVisible(not rows)
         self.refresh_badges()
+        self.refresh_activity()
+
+    def refresh_activity(self):
+        try:
+            sess = self.ctl.db.sessions(since=int(dt.datetime.now().timestamp()) - 400 * 86400)
+        except Exception:
+            sess = []
+        weeks = fun.calendar(sess, 16)
+        self.calendar.set_data(weeks)
+        played = sum(1 for w in weeks for _, s in w if s > 0)
+        self.act_days.setText(tr("activity_days", n=played))
+        hours = fun.hour_buckets(sess)
+        self.hours.set_data([(str(h) if h % 3 == 0 else "", v) for h, v in enumerate(hours)])
+        fav = fun.favorite_time(hours)
+        self.fav_time.setText(tr("fav_time_" + fav) if fav else tr("no_sessions"))
 
     def refresh_badges(self):
         try:

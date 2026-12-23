@@ -142,3 +142,66 @@ def game_days(sessions: list, days: int = 14, today: Optional[dt.date] = None) -
         if d in buckets:
             buckets[d] += s.get("duration_s") or 0
     return sorted(buckets.items())
+
+
+# ---------------------------------------------------------------------------------------- when you play
+def calendar(sessions: list, weeks: int = 16, today: Optional[dt.date] = None) -> list:
+    """Activity grid: list of weeks (oldest first), each a list of 7 (date, seconds) Sunday..Saturday.
+    Days after today are (date, -1)."""
+    today = today or dt.date.today()
+    per_day = {}
+    for s in sessions:
+        d = _day(s["started_at"])
+        per_day[d] = per_day.get(d, 0) + (s.get("duration_s") or 0)
+    this_sunday = today - dt.timedelta(days=(today.weekday() + 1) % 7)
+    start = this_sunday - dt.timedelta(weeks=weeks - 1)
+    out = []
+    for w in range(weeks):
+        col = []
+        for i in range(7):
+            d = start + dt.timedelta(days=w * 7 + i)
+            col.append((d, -1 if d > today else per_day.get(d, 0)))
+        out.append(col)
+    return out
+
+
+def level(seconds: int) -> int:
+    """0 none, 1 < 30 min, 2 < 1 h, 3 < 3 h, 4 = 3 h or more."""
+    if seconds <= 0:
+        return 0
+    for i, limit in enumerate((1800, 3600, 10800), 1):
+        if seconds < limit:
+            return i
+    return 4
+
+
+def hour_buckets(sessions: list) -> list:
+    """Seconds played by the hour of day you started (24 values)."""
+    hours = [0] * 24
+    for s in sessions:
+        dur = s.get("duration_s") or 0
+        if dur > 0:
+            hours[dt.datetime.fromtimestamp(s["started_at"]).hour] += dur
+    return hours
+
+
+def favorite_time(hours: list) -> str:
+    """morning (5-12) | afternoon (12-17) | evening (17-22) | night (22-5) | "" when no data."""
+    parts = {"morning": range(5, 12), "afternoon": range(12, 17), "evening": range(17, 22),
+             "night": list(range(22, 24)) + list(range(0, 5))}
+    totals = {k: sum(hours[h] for h in hs) for k, hs in parts.items()}
+    best = max(totals, key=totals.get)
+    return best if totals[best] > 0 else ""
+
+
+def week_compare(sessions: list, today: Optional[dt.date] = None):
+    """(seconds in the last 7 days, seconds in the 7 days before that)."""
+    today = today or dt.date.today()
+    this = last = 0
+    for s in sessions:
+        age = (today - _day(s["started_at"])).days
+        if 0 <= age < 7:
+            this += s.get("duration_s") or 0
+        elif 7 <= age < 14:
+            last += s.get("duration_s") or 0
+    return this, last
