@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 import random
 
-from PySide6.QtCore import QEasingCurve, QPointF, QRectF, Qt, QTimer, QUrl, QVariantAnimation, Signal
+from PySide6.QtCore import QEasingCurve, QPointF, QRectF, QSize, Qt, QTimer, QUrl, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QPainter, QPainterPath, QPen, QPolygonF
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QProgressBar, QPushButton, QScrollArea, QVBoxLayout, QWidget)
@@ -561,3 +561,261 @@ class BreakTimerPage(QScrollArea):
         if running and self.auto.isChecked() and not self.running:
             self.left = self.minutes * 60
             self.toggle()
+
+
+def _bg(fn, *args, done=None, failed=None):
+    from PySide6.QtCore import QThreadPool
+    from ui.controller import Worker
+    w = Worker(fn, *args)
+    if done:
+        w.s.done.connect(done)
+    if failed:
+        w.s.failed.connect(failed)
+    QThreadPool.globalInstance().start(w)
+
+
+def _thumbs(paths, w=320, h=180):
+    """Scaled QImages for the paths (runs in a worker thread: QImage is safe off the UI thread)."""
+    from PySide6.QtCore import QSize
+    from PySide6.QtGui import QImageReader
+    out = []
+    for p in paths:
+        r = QImageReader(p)
+        r.setAutoTransform(True)
+        sz = r.size()
+        if sz.isValid() and sz.width() > 0:
+            r.setScaledSize(sz.scaled(QSize(w, h), Qt.AspectRatioMode.KeepAspectRatioByExpanding))
+        img = r.read()
+        out.append((p, img if not img.isNull() else None))
+    return out
+
+
+# ============================================================================== screenshots
+class ScreenshotsPage(QWidget):
+    def __init__(self, ctl, parent=None):
+        super().__init__(parent)
+        from PySide6.QtWidgets import QListWidget
+        self.ctl = ctl
+        self.loaded = False
+        self.shots: list = []
+        v = QVBoxLayout(self)
+        v.setContentsMargins(32, 8, 32, 24)
+        v.setSpacing(12)
+        head = QHBoxLayout()
+        tl = QVBoxLayout()
+        tl.addWidget(h_label("📸  " + tr("ss_title"), "H1"))
+        sub = QLabel(tr("ss_sub"))
+        sub.setObjectName("Muted")
+        sub.setWordWrap(True)
+        tl.addWidget(sub)
+        head.addLayout(tl, 1)
+        self.filter = QComboBox()
+        for k in ("all", "steam", "xbox", "windows"):
+            self.filter.addItem(tr("ss_src_" + k), k)
+        self.filter.currentIndexChanged.connect(self._fill)
+        head.addWidget(self.filter)
+        rb = QPushButton("⟳  " + tr("ss_reload"))
+        rb.clicked.connect(self.reload)
+        head.addWidget(rb)
+        v.addLayout(head)
+        self.status = QLabel()
+        self.status.setObjectName("Muted")
+        v.addWidget(self.status)
+        self.grid = QListWidget()
+        self.grid.setObjectName("ShotGrid")
+        self.grid.setViewMode(QListWidget.ViewMode.IconMode)
+        self.grid.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.grid.setMovement(QListWidget.Movement.Static)
+        self.grid.setIconSize(QSize(256, 144))
+        self.grid.setGridSize(QSize(272, 186))
+        self.grid.setSpacing(8)
+        self.grid.setWordWrap(True)
+        self.grid.itemDoubleClicked.connect(self._open)
+        self.grid.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.grid.customContextMenuRequested.connect(self._menu)
+        v.addWidget(self.grid, 1)
+        hint = QLabel(tr("ss_hint"))
+        hint.setObjectName("Small")
+        v.addWidget(hint)
+        self.thumbs: dict = {}
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if not self.loaded:
+            self.reload()
+
+    def reload(self):
+        from core import media
+        self.loaded = True
+        self.status.setText(tr("ss_loading"))
+        _bg(lambda: media.list_shots(media.shot_dirs()), done=self._listed,
+            failed=lambda m: self.status.setText(str(m)))
+
+    def _listed(self, shots):
+        self.shots = shots
+        self._fill()
+        missing = [s["path"] for s in shots if s["path"] not in self.thumbs]
+        if missing:
+            _bg(_thumbs, missing, done=self._got_thumbs)
+
+    def _got_thumbs(self, pairs):
+        from PySide6.QtGui import QIcon, QPixmap
+        for p, img in pairs:
+            if img is not None:
+                self.thumbs[p] = QIcon(QPixmap.fromImage(img))
+        self._fill()
+
+    def _fill(self):
+        import datetime as dt
+        from PySide6.QtWidgets import QListWidgetItem
+        src = self.filter.currentData()
+        shots = [s for s in self.shots if src == "all" or s["source"] == src]
+        self.grid.clear()
+        for s in shots:
+            when = dt.datetime.fromtimestamp(s["mtime"]).strftime("%Y-%m-%d %H:%M")
+            label = {"steam": "Steam", "xbox": "Xbox", "windows": "Windows"}[s["source"]] + "  ·  " + when
+            it = QListWidgetItem(label)
+            if s["path"] in self.thumbs:
+                it.setIcon(self.thumbs[s["path"]])
+            it.setData(Qt.ItemDataRole.UserRole, s["path"])
+            it.setToolTip(s["path"])
+            self.grid.addItem(it)
+        self.status.setText(tr("ss_count", n=len(shots)) if shots else tr("ss_empty"))
+
+    def _open(self, it):
+        QDesktopServices.openUrl(QUrl.fromLocalFile(it.data(Qt.ItemDataRole.UserRole)))
+
+    def _menu(self, pos):
+        from pathlib import Path
+        from PySide6.QtGui import QGuiApplication, QImage
+        from PySide6.QtWidgets import QMenu
+        it = self.grid.itemAt(pos)
+        if not it:
+            return
+        path = it.data(Qt.ItemDataRole.UserRole)
+        m = QMenu(self)
+        m.addAction("🖼  " + tr("ss_open"), lambda: self._open(it))
+        m.addAction("📁  " + tr("ss_folder"),
+                    lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(path).parent))))
+        m.addAction("⧉  " + tr("ss_copy"), lambda: (QGuiApplication.clipboard().setImage(QImage(path)),
+                                                    self.ctl.toast.emit(tr("ss_copied"), "success")))
+        m.exec(self.grid.viewport().mapToGlobal(pos))
+
+
+# ============================================================================== free games
+class FreeGamesPage(QScrollArea):
+    def __init__(self, ctl, parent=None):
+        super().__init__(parent)
+        self.ctl = ctl
+        self.loaded = False
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        body = QWidget()
+        self.setWidget(body)
+        v = QVBoxLayout(body)
+        v.setContentsMargins(32, 8, 32, 24)
+        v.setSpacing(12)
+        head = QHBoxLayout()
+        tl = QVBoxLayout()
+        tl.addWidget(h_label("🎁  " + tr("fg_title"), "H1"))
+        sub = QLabel(tr("fg_sub"))
+        sub.setObjectName("Muted")
+        sub.setWordWrap(True)
+        tl.addWidget(sub)
+        head.addLayout(tl, 1)
+        rb = QPushButton("⟳  " + tr("ss_reload"))
+        rb.clicked.connect(self.reload)
+        head.addWidget(rb)
+        v.addLayout(head)
+        self.status = QLabel()
+        self.status.setObjectName("Muted")
+        v.addWidget(self.status)
+        self.grid = QGridLayout()
+        self.grid.setSpacing(14)
+        v.addLayout(self.grid)
+        v.addStretch(1)
+        self.images: dict = {}
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if not self.loaded:
+            self.reload()
+
+    def reload(self):
+        from app.i18n import language
+        from core import media
+        self.loaded = True
+        self.status.setText(tr("fg_loading"))
+        _bg(media.fetch_free_games, language(), done=self.show_games,
+            failed=lambda m: self.status.setText(tr("fg_failed")))
+
+    def show_games(self, games):
+        from core import media
+        while self.grid.count():
+            it = self.grid.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        self.status.setText(tr("fg_count", n=sum(1 for g in games if g["state"] == "now")) if games
+                            else tr("fg_none"))
+        for i, g in enumerate(games):
+            self.grid.addWidget(self._card(g), i // 2, i % 2)
+            if g["image"] and g["image"] not in self.images:
+                _bg(media.fetch_image, g["image"], done=lambda data, u=g["image"]: self._got_image(u, data))
+
+    def _card(self, g) -> QWidget:
+        card = QFrame()
+        card.setObjectName("FreeCard")
+        cv = QVBoxLayout(card)
+        cv.setContentsMargins(0, 0, 0, 14)
+        cv.setSpacing(8)
+        pic = QLabel()
+        pic.setObjectName("FreePic")
+        pic.setFixedHeight(190)
+        from PySide6.QtWidgets import QSizePolicy
+        pic.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        pic.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        pic.setProperty("img_url", g["image"])
+        pic.setText("🎮")
+        if g["image"] in self.images:
+            self._set_pic(pic, self.images[g["image"]])
+        cv.addWidget(pic)
+        body = QVBoxLayout()
+        body.setContentsMargins(16, 0, 16, 0)
+        badge = QLabel(("🟢  " + tr("fg_now")) if g["state"] == "now" else ("⏳  " + tr("fg_soon")))
+        badge.setObjectName("FreeBadge")
+        badge.setProperty("now", "true" if g["state"] == "now" else "false")
+        t = QLabel(g["title"])
+        t.setObjectName("H2")
+        t.setWordWrap(True)
+        if g["state"] == "now" and g["end"]:
+            when = tr("fg_until", d=g["end"].astimezone().strftime("%Y-%m-%d %H:%M"))
+        elif g["start"]:
+            when = tr("fg_from", d=g["start"].astimezone().strftime("%Y-%m-%d %H:%M"))
+        else:
+            when = ""
+        w = QLabel(when)
+        w.setObjectName("Muted")
+        btn = QPushButton(("🎁  " + tr("fg_get")) if g["state"] == "now" else ("👀  " + tr("fg_view")))
+        btn.setObjectName("Primary" if g["state"] == "now" else "")
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.clicked.connect(lambda _=False, u=g["url"]: QDesktopServices.openUrl(QUrl(u)))
+        for x in (badge, t, w):
+            body.addWidget(x)
+        body.addWidget(btn, 0, Qt.AlignmentFlag.AlignLeft)
+        cv.addLayout(body)
+        return card
+
+    def _set_pic(self, pic, pm):
+        pic.setPixmap(pm.scaled(pic.width() if pic.width() > 50 else 480, 190,
+                                Qt.AspectRatioMode.KeepAspectRatio,
+                                Qt.TransformationMode.SmoothTransformation))
+
+    def _got_image(self, url, data):
+        from PySide6.QtGui import QPixmap
+        pm = QPixmap()
+        if not data or not pm.loadFromData(data):
+            return
+        self.images[url] = pm
+        for pic in self.findChildren(QLabel, "FreePic"):
+            if pic.property("img_url") == url:
+                self._set_pic(pic, pm)

@@ -69,8 +69,8 @@ QToolTip {{ background: {p.surface2}; color: {p.text}; border: 1px solid {p.bord
 #Tagline {{ font-size: 7pt; letter-spacing: 2px; color: {p.muted}; }}
 #SectionLabel {{ font-size: 7.5pt; font-weight: 800; letter-spacing: 1.5px; color: {p.muted}; padding: 10px 14px 4px 14px; }}
 #SideSep {{ background: {p.border}; margin: 0 8px; }}
-QPushButton#Nav {{ text-align: left; padding: 9px 14px; margin: 1px 0; border: none; border-left: 3px solid transparent;
-    border-radius: 10px; font-size: 10.5pt; font-weight: 600; color: {p.muted}; background: transparent; }}
+QPushButton#Nav {{ text-align: left; padding: 6px 14px; margin: 0; border: none; border-left: 3px solid transparent;
+    border-radius: 10px; font-size: 10pt; font-weight: 600; color: {p.muted}; background: transparent; }}
 QPushButton#Nav[rtl="true"] {{ text-align: right; border-left: none; border-right: 3px solid transparent; }}
 QPushButton#Nav:hover {{ background: {p.surface2}; color: {p.text}; }}
 QPushButton#Nav:checked {{ background: {acc_grad}; color: white; border-left: 3px solid white; }}
@@ -90,13 +90,21 @@ QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}
 #ToolTitle {{ font-size: 11pt; font-weight: 800; }}
 QPushButton#IconBtn {{ padding: 0; font-size: 13pt; border-radius: 19px; }}
 #LockOverlay {{ background: {p.bg}; }}
+#FreeCard {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 16px; }}
+#FreePic {{ background: {p.surface2}; border-top-left-radius: 16px; border-top-right-radius: 16px; font-size: 40pt; }}
+#FreeBadge {{ font-weight: 800; color: {p.muted}; background: transparent; }}
+#FreeBadge[now="true"] {{ color: #22c55e; }}
+QListWidget#ShotGrid {{ background: transparent; border: none; }}
+QListWidget#ShotGrid::item {{ border-radius: 10px; padding: 4px; color: {p.muted}; }}
+QListWidget#ShotGrid::item:hover {{ background: {p.surface2}; }}
+QListWidget#ShotGrid::item:selected {{ background: {acc_soft}; color: {p.text}; }}
 #ChCard {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 14px; }}
 #ChCard[done="true"] {{ border: 1px solid #22c55e; background: {_mix(p.surface, "#22c55e", 0.10)}; }}
 #ChIcon {{ font-size: 24pt; background: transparent; }}
 QProgressBar#ChBar, QProgressBar#ChTotal {{ background: {p.surface2}; border: none; border-radius: 3px; }}
 QProgressBar#ChBar::chunk, QProgressBar#ChTotal::chunk {{ background: {acc_grad}; border-radius: 3px; }}
 #TimerClock {{ font-size: 54pt; font-weight: 900; color: {p.text}; background: transparent; }}
-#NavCount {{ background: {p.surface2}; color: {p.muted}; border-radius: 8px; padding: 1px 7px; font-size: 8pt; font-weight: 700; }}
+#NavCount {{ background: {p.surface2}; color: {p.text}; border-radius: 10px; padding: 0 7px; font-size: 8pt; font-weight: 700; min-width: 12px; }}
 #NavCount[hot="true"] {{ background: #e5484d; color: white; }}
 QPushButton#PlayerCard {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 12px; min-height: 56px; }}
 QPushButton#PlayerCard:hover {{ border: 1px solid {p.accent}; background: {acc_soft}; }}
