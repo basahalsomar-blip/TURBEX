@@ -16,7 +16,7 @@ from ui.widgets.common import HeroBanner, h_label
 from ui.widgets.game_grid import GameGrid
 
 
-TOOLS = (("protection", "🛡", "#22c55e", "#0ea5e9"),
+TOOLS = (("chat", "💬", "#5865f2", "#8b5cf6"), ("protection", "🛡", "#22c55e", "#0ea5e9"),
          ("specs", "🖥", "#6366f1", "#a855f7"), ("programs", "▤", "#0ea5e9", "#6366f1"), ("gamers", "🎮", "#8b5cf6", "#ec4899"),
          ("build", "🧩", "#f59e0b", "#ec4899"),
          ("update", "⬆", "#ec4899", "#f97316"))

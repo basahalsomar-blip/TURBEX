@@ -16,6 +16,7 @@ from ui.command_palette import CommandPalette
 from ui.dialogs.dialogs import AddGameDialog
 from ui.pages.details import DetailsPage
 from ui.pages.build import BuildPage
+from ui.pages.chat import ChatPage
 from ui.pages.gamers import GamersPage
 from ui.pages.home import HomePage
 from ui.pages.library import LibraryPage
@@ -95,11 +96,12 @@ class MainWindow(QMainWindow):
         self.nav = QButtonGroup(self)
         self.nav_buttons = {}
         # button id == page index in the stack (see the page list below)
-        NAV = {"nav_home": (0, "⌂"), "nav_library": (1, "▦"), "nav_stats": (2, "◔"),
-               "nav_protect": (3, "🛡"), "nav_specs": (4, "🖥"), "nav_programs": (5, "▤"), "nav_gamers": (6, "🎮"), "nav_build": (7, "🧩"),
-               "nav_update": (8, "⬆")}
-        self.PAGE = {"protection": 3, "specs": 4, "programs": 5, "gamers": 6, "build": 7, "update": 8, "settings": 9,
-                     "performance": 10}     # hidden page: right-click the window's close (X) button
+        NAV = {"nav_home": (0, "⌂"), "nav_library": (1, "▦"), "nav_stats": (2, "◔"), "nav_chat": (3, "💬"),
+               "nav_protect": (4, "🛡"), "nav_specs": (5, "🖥"), "nav_programs": (6, "▤"), "nav_gamers": (7, "🎮"), "nav_build": (8, "🧩"),
+               "nav_update": (9, "⬆")}
+        self.PAGE = {"chat": 3, "protection": 4, "specs": 5, "programs": 6, "gamers": 7, "build": 8, "update": 9,
+                     "settings": 10,
+                     "performance": 11}     # hidden page: right-click the window's close (X) button
 
         def nav_button(key):
             idx, icon = NAV[key]
@@ -112,7 +114,7 @@ class MainWindow(QMainWindow):
             self.nav_buttons[key] = b
             return b
 
-        for section, keys in (("nav_sec_play", ("nav_home", "nav_library", "nav_stats")),
+        for section, keys in (("nav_sec_play", ("nav_home", "nav_library", "nav_stats", "nav_chat")),
                               ("nav_sec_tools", ("nav_protect", "nav_specs", "nav_programs", "nav_gamers", "nav_build"))):
             lab = QLabel(tr(section))
             lab.setObjectName("SectionLabel")
@@ -189,6 +191,7 @@ class MainWindow(QMainWindow):
         self.home = HomePage(ctl, pal_fn)
         self.library = LibraryPage(ctl, pal_fn)
         self.stats = StatsPage(ctl, pal_fn)
+        self.chat = ChatPage(ctl)
         self.protection = ProtectionPage(ctl)
         self.specs = SpecsPage(ctl)
         self.programs = ProgramsPage(ctl)
@@ -199,7 +202,7 @@ class MainWindow(QMainWindow):
         self.performance = PerformancePage(ctl)
         self.details = DetailsPage(ctl, pal_fn)
         # order == nav button ids / self.PAGE
-        for p in (self.home, self.library, self.stats, self.protection, self.specs, self.programs,
+        for p in (self.home, self.library, self.stats, self.chat, self.protection, self.specs, self.programs,
                   self.gamers, self.build, self.update_page, self.settings_page, self.performance, self.details):
             self.stack.addWidget(p)
         cv.addWidget(self.stack, 1)
