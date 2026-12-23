@@ -323,6 +323,37 @@ class HomePage(QScrollArea):
         self.memory_gid = None
         self.memory.clicked.connect(lambda: self.memory_gid and self.open_game.emit(self.memory_gid))
         self.v.addWidget(self.memory)
+        # daily mission
+        self.mission = QFrame()
+        self.mission.setObjectName("Mission")
+        ml = QHBoxLayout(self.mission)
+        ml.setContentsMargins(16, 12, 16, 12)
+        ml.setSpacing(14)
+        mi = QLabel("🎯")
+        mi.setObjectName("MiniIcon")
+        ml.addWidget(mi)
+        mc = QVBoxLayout()
+        mc.setSpacing(4)
+        self.mission_title = QLabel()
+        self.mission_title.setObjectName("MiniValue")
+        self.mission_title.setWordWrap(True)
+        self.mission_bar = QProgressBar()
+        self.mission_bar.setObjectName("ChBar")
+        self.mission_bar.setTextVisible(False)
+        self.mission_bar.setFixedHeight(6)
+        self.mission_sub = QLabel()
+        self.mission_sub.setObjectName("MiniTitle")
+        for w in (self.mission_title, self.mission_bar, self.mission_sub):
+            mc.addWidget(w)
+        ml.addLayout(mc, 1)
+        self.mission_play = QPushButton("▶  " + tr("play"))
+        self.mission_play.setObjectName("Primary")
+        self.mission_play.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.mission_play.clicked.connect(lambda: self.mission_gid and self.ctl.play(self.mission_gid, self))
+        ml.addWidget(self.mission_play)
+        self.mission_gid = None
+        self.mission.hide()
+        self.v.addWidget(self.mission)
         self.free_title = None
 
         self.rows = {}
@@ -422,6 +453,17 @@ class HomePage(QScrollArea):
             sess = self.ctl.db.sessions()
         except Exception:
             sess = []
+        ms = fun.daily_mission(list(self.ctl.games), sess)
+        mg = self.ctl.game(ms["game_id"]) if ms and hasattr(self.ctl, "game") else None
+        self.mission.setVisible(mg is not None)
+        if mg is not None:
+            self.mission_gid = mg.id
+            done = ms["done_s"] >= ms["goal_s"]
+            self.mission_title.setText(("✅  " if done else "") + tr("mission_title", name=mg.title, m=ms["goal_s"] // 60))
+            self.mission_bar.setRange(0, ms["goal_s"])
+            self.mission_bar.setValue(ms["done_s"])
+            self.mission_sub.setText(tr("mission_done") if done else tr("mission_left", m=(ms["goal_s"] - ms["done_s"] + 59) // 60))
+            self.mission_play.setVisible(not done)
         mem = fun.on_this_day(sess)
         g = self.ctl.game(mem[1]) if mem and hasattr(self.ctl, "game") else None
         self.memory_gid = g.id if g else None

@@ -90,6 +90,8 @@ QPushButton#ToolCard:pressed {{ background: {soft(p.accent, 0.25)}; }}
 #ToolTitle {{ font-size: 11pt; font-weight: 800; }}
 QPushButton#IconBtn {{ padding: 0; font-size: 13pt; border-radius: 19px; }}
 #LockOverlay {{ background: {p.bg}; }}
+#Mission {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 14px; }}
+#MedalRow {{ font-size: 13pt; font-weight: 800; background: transparent; }}
 QPushButton#MemoryBar {{ background: {acc_soft}; border: 1px solid {soft(p.accent, 0.45)}; border-radius: 12px; padding: 10px 16px; font-weight: 700; color: {p.text}; text-align: left; }}
 QPushButton#MemoryBar:hover {{ border: 1px solid {p.accent}; }}
 QPushButton#DailyShot {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 16px; font-size: 12pt; font-weight: 800; color: {p.text}; }}

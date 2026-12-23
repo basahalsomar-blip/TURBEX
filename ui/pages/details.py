@@ -262,6 +262,29 @@ class DetailsPage(QScrollArea):
         all_sessions = self.ctl.db.sessions(game_id=game_id)
         sessions = all_sessions[:8]
         facts = fun.game_facts(self.ctl.db.sessions(), game_id)
+        md = fun.game_medals(g.tracked_seconds or 0)
+        mrow = QHBoxLayout()
+        mrow.setSpacing(8)
+        ml = QLabel("🎖  " + (" ".join(md["have"]) if md["have"] else tr("medal_none")))
+        ml.setObjectName("MedalRow")
+        mrow.addWidget(ml)
+        mrow.addStretch(1)
+        if md["next"]:
+            nl = QLabel(tr("medal_next", m=md["next"][0], h=md["next"][1], l=fmt_duration(md["left"], lang)))
+            nl.setObjectName("Small")
+            mrow.addWidget(nl)
+        mw = QWidget()
+        mw.setLayout(mrow)
+        self.sess.addWidget(mw)
+        if md["next"]:
+            from PySide6.QtWidgets import QProgressBar
+            mb = QProgressBar()
+            mb.setObjectName("ChBar")
+            mb.setTextVisible(False)
+            mb.setFixedHeight(6)
+            mb.setRange(0, 1000)
+            mb.setValue(int(md["progress"] * 1000))
+            self.sess.addWidget(mb)
         if facts["count"]:
             medal = {1: "🥇", 2: "🥈", 3: "🥉"}.get(facts["rank"], "🏅")
             chips = (

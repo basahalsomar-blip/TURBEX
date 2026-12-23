@@ -335,3 +335,62 @@ def on_this_day(sessions: list, today: Optional[dt.date] = None) -> Optional[tup
         if per:
             return key, max(per, key=per.get)
     return None
+
+
+# ---------------------------------------------------------------------------------------- forgotten games
+def forgotten(games: list) -> list:
+    """Installed games, the ones you haven't touched the longest first (never played = oldest)."""
+    return sorted([g for g in games if getattr(g, "installed", False) and not getattr(g, "hidden", False)],
+                  key=lambda g: (g.last_played or 0, g.title.lower()))
+
+
+# ---------------------------------------------------------------------------------------- daily mission
+MISSION_MIN = 20
+
+
+def daily_mission(games: list, sessions: list, today: Optional[dt.date] = None) -> Optional[dict]:
+    """Today's mission: play one of your forgotten installed games for 20 minutes.
+    The same game all day (picked from the 5 most forgotten by the date). {"game_id", "done_s", "goal_s"}"""
+    today = today or dt.date.today()
+    pool = forgotten(games)[:5]
+    if not pool:
+        return None
+    g = pool[today.toordinal() % len(pool)]
+    done = sum(s.get("duration_s") or 0 for s in sessions
+               if s.get("game_id") == g.id and _day(s["started_at"]) == today)
+    return {"game_id": g.id, "done_s": min(done, MISSION_MIN * 60), "goal_s": MISSION_MIN * 60}
+
+
+# ---------------------------------------------------------------------------------------- per-game medals
+MEDALS = ((3600, "🥉"), (10 * 3600, "🥈"), (50 * 3600, "🥇"), (100 * 3600, "💎"))
+
+
+def game_medals(seconds: int) -> dict:
+    """{"have": [emoji...], "next": (emoji, hours) or None, "progress": 0..1 to the next one}."""
+    have = [e for limit, e in MEDALS if seconds >= limit]
+    nxt = next(((limit, e) for limit, e in MEDALS if seconds < limit), None)
+    if nxt is None:
+        return {"have": have, "next": None, "progress": 1.0}
+    prev = max([limit for limit, _ in MEDALS if limit <= seconds] + [0])
+    return {"have": have, "next": (nxt[1], nxt[0] // 3600),
+            "progress": (seconds - prev) / (nxt[0] - prev), "left": nxt[0] - seconds}
+
+
+# ---------------------------------------------------------------------------------------- months
+def last_months(sessions: list, n: int = 12, today: Optional[dt.date] = None) -> list:
+    """[(month 1..12, year, seconds)] oldest first, ending with this month."""
+    today = today or dt.date.today()
+    keys = []
+    y, m = today.year, today.month
+    for _ in range(n):
+        keys.append((y, m))
+        m -= 1
+        if m == 0:
+            y, m = y - 1, 12
+    keys.reverse()
+    totals = {k: 0 for k in keys}
+    for s in sessions:
+        d = _day(s["started_at"])
+        if (d.year, d.month) in totals:
+            totals[(d.year, d.month)] += s.get("duration_s") or 0
+    return [(m, y, totals[(y, m)]) for y, m in keys]

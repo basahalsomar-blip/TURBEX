@@ -200,3 +200,29 @@ def test_on_this_day():
     assert fun.on_this_day([], dt.date(2026, 3, 31)) is None                 # Feb 31 doesn't exist: no crash
     for k in ("memory_year", "memory_month", "memory_week"):
         assert k in S
+
+
+def test_forgotten_mission_medals_months():
+    gs = [game(1, last=500), game(2, last=None), game(3, installed=False, last=1), game(4, last=100),
+          game(5, hidden=True, last=1)]
+    for g, t in zip(gs, ("B", "A", "C", "D", "E")):
+        g.title = t
+    assert [g.id for g in fun.forgotten(gs)] == [2, 4, 1]
+    m = fun.daily_mission(gs, [sess(TODAY, dur=600, gid=g.id) for g in gs], TODAY)
+    assert m["game_id"] in (1, 2, 4) and m["done_s"] == 600 and m["goal_s"] == 1200
+    assert m == fun.daily_mission(gs, [sess(TODAY, dur=600, gid=g.id) for g in gs], TODAY)   # stable all day
+    assert fun.daily_mission(gs, [sess(TODAY, dur=5000, gid=m["game_id"])], TODAY)["done_s"] == 1200
+    assert fun.daily_mission([], [], TODAY) is None
+    md = fun.game_medals(0)
+    assert md["have"] == [] and md["next"] == ("🥉", 1) and md["progress"] == 0
+    md = fun.game_medals(5 * 3600)
+    assert md["have"] == ["🥉"] and md["next"] == ("🥈", 10) and abs(md["progress"] - 4 / 9) < 1e-9
+    assert fun.game_medals(200 * 3600) == {"have": ["🥉", "🥈", "🥇", "💎"], "next": None, "progress": 1.0}
+    months = fun.last_months([sess(TODAY, dur=100), sess(dt.date(TODAY.year, 1, 5), dur=50),
+                              sess(dt.date(TODAY.year - 2, 1, 5), dur=999)], 12, TODAY)
+    assert len(months) == 12 and months[-1] == (TODAY.month, TODAY.year, 100)
+    assert (1, TODAY.year, 50) in months and sum(x[2] for x in months) == 150
+    assert months[0][:2] == ((TODAY.month % 12) + 1, TODAY.year - (0 if TODAY.month == 12 else 1))
+    for k in ("sort_forgotten", "mission_title", "mission_left", "mission_done", "medal_none", "medal_next",
+              "months_title", "months_best"):
+        assert k in S
